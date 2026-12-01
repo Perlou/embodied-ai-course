@@ -1,0 +1,59 @@
+# ============================================================
+# 具身智能系统课程 (embodied-ai-course) - 本地核心依赖 (macOS / Linux 通用)
+# 完美适配 Apple Silicon (M1/M2/M3/M4 MPS) 与标准 x86/ARM 环境
+# ============================================================
+
+# 1. 科学计算与空间变换核心
+numpy>=1.26.0
+scipy>=1.11.0
+matplotlib>=3.8.0
+seaborn>=0.13.0
+
+# 2. 深度学习与生成式策略基座 (PyTorch 2.x 原生支持 MPS / CUDA)
+torch>=2.2.0
+torchvision>=0.17.0
+einops>=0.7.0
+diffusers>=0.27.0
+
+# 3. 物理仿真与机器人交互环境 (MuJoCo 原生支持 macOS ARM64)
+mujoco>=3.1.0
+gymnasium>=0.29.1
+imageio>=2.34.0
+imageio-ffmpeg>=0.4.9
+
+# 4. 视觉处理与三维点云轻量工具栈
+opencv-python>=4.9.0
+pillow>=10.2.0
+trimesh>=4.1.0
+
+# 5. 大模型与具身生态基础组件
+transformers>=4.40.0
+accelerate>=0.29.0
+peft>=0.10.0
+safetensors>=0.4.2
+
+# 6. 交互实验、工程辅助与测试
+jupyterlab>=4.1.0
+ipywidgets>=8.1.0
+tqdm>=4.66.0
+tensorboard>=2.16.0
+pytest>=8.0.0
+
+# ============================================================
+# 进阶与云端 GPU 可选扩展依赖（按对应 Phase 学习需求安装）
+# ============================================================
+# [Phase 2 机器人运动学/动力学专业库]:
+#   pip install pin                    # Pinocchio 高性能刚体动力学库
+#
+# [Phase 4 & 9 & 12 HuggingFace 具身学习框架]:
+#   pip install lerobot                # ACT / Diffusion Policy / SmolVLA / Pi0 统一训练与真机接口
+#
+# [Phase 5 三维点云处理]:
+#   pip install open3d                 # 若当前 Python 小版本暂无 wheel，可使用 Python 3.11 或 trimesh
+#
+# [Phase 7 & 8 GPU 原生并行强化学习]:
+#   pip install jax jaxlib mujoco-mjx playground   # MuJoCo Playground (支持 CUDA / Apple Metal 实验)
+#   # Isaac Lab 需在 Linux + NVIDIA RTX GPU 云端实例安装：https://isaac-sim.github.io/IsaacLab
+#
+# [Phase 10 7B+ VLA 大模型微调与加速 (Linux + CUDA)]:
+#   pip install bitsandbytes flash-attn --no-build-isolation

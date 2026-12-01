@@ -1,0 +1,101 @@
+# ============================================
+# Python 相关
+# ============================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# 虚拟环境
+venv/
+.venv/
+env/
+.env
+ENV/
+
+# Python 打包分发
+*.egg
+*.egg-info/
+dist/
+build/
+wheels/
+
+# ============================================
+# 具身智能与机器人数据资产
+# ============================================
+# 数据集目录默认忽略，保留说明文档
+data/
+!data/README.md
+!data/.gitkeep
+!**/src/data/
+!**/src/data/**
+
+# 机器人录制与轨迹大数据文件 (ROS2 bag, MCAP, HDF5, LeRobot Parquet/Video)
+*.bag
+*.db3
+*.mcap
+*.hdf5
+*.h5
+*.zarr/
+*.parquet
+*.mp4
+*.avi
+*.mov
+*.ply
+*.pcd
+
+# 保留源码中的小型机器人描述文件与配置 (URDF / MJCF XML / YAML)
+!src/**/*.xml
+!src/**/*.urdf
+!src/**/*.yaml
+
+# ============================================
+# 深度学习与策略模型权重
+# ============================================
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.safetensors
+*.bin
+*.pkl
+*.pickle
+
+# 实验与可视化输出
+outputs/
+runs/
+logs/
+checkpoints/
+wandb/
+tensorboard/
+*.png
+
+# ============================================
+# Jupyter Notebook
+# ============================================
+.ipynb_checkpoints/
+*.ipynb_checkpoints
+
+# ============================================
+# IDE 与操作系统
+# ============================================
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# 测试与缓存
+.coverage
+.pytest_cache/
+.cache/
+*.tmp
+*.log
+
+# 保留核心目录索引说明
+!projects/README.md
+!src/README.md
+!notebooks/README.md
+!docs/README.md
