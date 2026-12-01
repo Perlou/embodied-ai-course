@@ -39,14 +39,14 @@
 | 文件 | 描述 | 状态 |
 | :--- | :--- | :---: |
 | `CONCEPT.md` | 核心概念深度解析 | ✅ |
-| `01-camera-intrinsics-projection.py` | 针孔相机内参 $K$、畸变模型与像素射线反投影 | ⏳ |
-| `02-hand-eye-calibration.py` | 手眼标定方程 $AX=XB$（眼在手上 Eye-in-Hand 与眼在手外 Eye-to-Hand 实操求解） | ⏳ |
-| `03-rgbd-to-pointcloud.py` | 多视角点云融合、体素下采样与统计离群噪点剔除 | ⏳ |
-| `04-ransac-icp-registration.py` | RANSAC 桌面支撑面分割与 Point-to-Plane ICP 刚体配准 | ⏳ |
-| `05-dinov2-dense-affordance.py` | 基于 DINOv2 稠密特征的零样本跨物体部件可供性（如“杯柄”、“刀柄”）定位 | ⏳ |
-| `06-open-vocab-grounding.py` | 自然语言指令驱动的目标掩码分割与三维质心/包围盒锚定 | ⏳ |
-| `07-6dof-grasp-pose-sampling.py` | 点云表面法向对偶采样 (Antipodal Grasping) 与夹爪碰撞几何打分 | ⏳ |
-| `08-3dgs-occupancy-representation.py` | 三维高斯泼溅 (3DGS) 与占据栅格在场景重建与碰撞查询中的原理演示 | ⏳ |
+| `01-camera-intrinsics-projection.py` | 针孔相机内参 $K$、畸变模型与像素射线反投影 | ✅ |
+| `02-hand-eye-calibration.py` | 手眼标定方程 $AX=XB$（眼在手上 Eye-in-Hand 与眼在手外 Eye-to-Hand 实操求解） | ✅ |
+| `03-rgbd-to-pointcloud.py` | 多视角点云融合、体素下采样与统计离群噪点剔除 | ✅ |
+| `04-ransac-icp-registration.py` | RANSAC 桌面支撑面分割与 Point-to-Plane ICP 刚体配准 | ✅ |
+| `05-dinov2-dense-affordance.py` | 基于 DINOv2 稠密特征的零样本跨物体部件可供性（如“杯柄”、“刀柄”）定位 | ✅ |
+| `06-open-vocab-grounding.py` | 自然语言指令驱动的目标掩码分割与三维质心/包围盒锚定 | ✅ |
+| `07-6dof-grasp-pose-sampling.py` | 点云表面法向对偶采样 (Antipodal Grasping) 与夹爪碰撞几何打分 | ✅ |
+| `08-3dgs-occupancy-representation.py` | 三维高斯泼溅 (3DGS) 与占据栅格在场景重建与碰撞查询中的原理演示 | ✅ |
 
 依赖的工具库：[`src/utils/transforms.py`](../utils/transforms.py)、[`src/utils/viz_3d.py`](../utils/viz_3d.py)
 

@@ -39,12 +39,12 @@
 | 文件 | 描述 | 状态 |
 | :--- | :--- | :---: |
 | `CONCEPT.md` | 核心概念深度解析 | ✅ |
-| `01-pubsub-realtime-bus.py` | 高频传感器 Pub/Sub 总线与环形队列 QoS (Best-Effort vs Reliable) 模拟 | ⏳ |
-| `02-rpc-and-action-server.py` | 同步 Service 与支持进度反馈/抢占取消的异步 Action 状态机 | ⏳ |
-| `03-tf2-time-buffer.py` | 带历史时间环形缓冲与 SLERP 位姿内插的多异步传感器坐标对齐器 | ⏳ |
-| `04-shared-memory-camera.py` | 基于 `multiprocessing.shared_memory` 的零拷贝多路相机帧分发 | ⏳ |
-| `05-lerobot-dataset-io.py` | 深入 `HuggingFace LeRobotDataset` (Parquet 时序表 + MP4 关键帧同步读取) | ⏳ |
-| `06-dual-rate-control-loop.py` | 20Hz 慢速策略推理线程 + 500Hz 实时伺服线程无锁动作块队列衔接 | ⏳ |
+| `01-pubsub-realtime-bus.py` | 高频传感器 Pub/Sub 总线与环形队列 QoS (Best-Effort vs Reliable) 模拟 | ✅ |
+| `02-rpc-and-action-server.py` | 同步 Service 与支持进度反馈/抢占取消的异步 Action 状态机 | ✅ |
+| `03-tf2-time-buffer.py` | 带历史时间环形缓冲与 SLERP 位姿内插的多异步传感器坐标对齐器 | ✅ |
+| `04-shared-memory-camera.py` | 基于 `multiprocessing.shared_memory` 的零拷贝多路相机帧分发 | ✅ |
+| `05-lerobot-dataset-io.py` | 深入 `HuggingFace LeRobotDataset` (Parquet 时序表 + MP4 关键帧同步读取) | ✅ |
+| `06-dual-rate-control-loop.py` | 20Hz 慢速策略推理线程 + 500Hz 实时伺服线程无锁动作块队列衔接 | ✅ |
 
 **🏆 里程碑实战项目 3**：结合 Phase 3 的 `07-keyboard-teleop-recorder.py` 与本阶段组件，完成端到端 MuJoCo 多视角遥操作演示采集并导出符合官方规范的 `LeRobotDataset` 数据包（可直接喂入 Phase 9 模仿学习管线训练）。
 

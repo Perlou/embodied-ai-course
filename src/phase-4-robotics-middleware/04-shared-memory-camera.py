@@ -70,9 +70,11 @@ class ZeroCopyCameraRing:
         self.backend = "posix_shared_memory"
 
         try:
+            if mmap_fallback_path is not None and not create:
+                raise PermissionError("Producer is using mmap fallback")
             self._shm = shared_memory.SharedMemory(name=name, create=create, size=self.total_size)
             raw_buf = self._shm.buf
-        except PermissionError:
+        except (PermissionError, FileNotFoundError):
             # 容器或沙盒禁止 /psm_* 时，使用 /tmp 内存页文件 mmap 映射（零序列化行为与内存布局 100% 等价）
             self.backend = "posix_mmap_shared"
             if self._mmap_path is None:

@@ -40,13 +40,13 @@
 | 文件 | 描述 | 状态 |
 | :--- | :--- | :---: |
 | `CONCEPT.md` | 核心概念深度解析 | ✅ |
-| `01-cspace-collision-checking.py` | 关节构型空间 (C-Space) 障碍物映射可视化与碰撞检测器 | ⏳ |
-| `02-rrt-star-motion-planner.py` | 从零实现 RRT、双向快速扩展随机树 Bi-RRT 与渐近最优 RRT\* | ⏳ |
-| `03-minimum-jerk-trajectory.py` | 五次多项式与最小加加速度 (Minimum-Jerk) 时间参数化平滑器 | ⏳ |
-| `04-pid-joint-controller.py` | 关节 PID 频域/时域调参、抗积分饱和 (Anti-Windup) 与前馈动力学补偿 | ⏳ |
-| `05-operational-space-control.py` | 操作空间动力学控制 (OSC) 与 7-DoF 机械臂零空间 (Null-Space) 避奇异控制 | ⏳ |
-| `06-impedance-compliant-control.py` | **笛卡尔阻抗控制**：虚拟三维弹簧—阻尼器实现白板柔顺恒力擦拭 | ⏳ |
-| `07-lqr-and-mpc-tracking.py` | 离散 LQR 黎卡提方程求解与模型预测控制 (MPC) 滚动时域避障跟踪 | ⏳ |
+| `01-cspace-collision-checking.py` | 关节构型空间 (C-Space) 障碍物映射可视化与碰撞检测器 | ✅ |
+| `02-rrt-star-motion-planner.py` | 从零实现 RRT、双向快速扩展随机树 Bi-RRT 与渐近最优 RRT\* | ✅ |
+| `03-minimum-jerk-trajectory.py` | 五次多项式与最小加加速度 (Minimum-Jerk) 时间参数化平滑器 | ✅ |
+| `04-pid-joint-controller.py` | 关节 PID 频域/时域调参、抗积分饱和 (Anti-Windup) 与前馈动力学补偿 | ✅ |
+| `05-operational-space-control.py` | 操作空间动力学控制 (OSC) 与 7-DoF 机械臂零空间 (Null-Space) 避奇异控制 | ✅ |
+| `06-impedance-compliant-control.py` | **笛卡尔阻抗控制**：虚拟三维弹簧—阻尼器实现白板柔顺恒力擦拭 | ✅ |
+| `07-lqr-and-mpc-tracking.py` | 离散 LQR 黎卡提方程求解与模型预测控制 (MPC) 滚动时域避障跟踪 | ✅ |
 
 依赖的工具库：[`src/utils/transforms.py`](../utils/transforms.py)、[`src/utils/viz_3d.py`](../utils/viz_3d.py)
 
