@@ -117,14 +117,16 @@ def so3_log(R: np.ndarray) -> np.ndarray:
     if theta < 1e-8:
         return vee(R - R.T) / 2.0
     if np.pi - theta < 1e-4:
-        # θ≈π 时 sinθ≈0，改用 R = 2aa^T - I 求轴
-        A = (R + np.eye(3)) / 2.0
-        k = int(np.argmax(np.diag(A)))
-        axis = A[:, k] / np.sqrt(max(A[k, k], _EPS))
+        # θ≈π 时 sinθ≈0，利用对称部分 Exact 恒等式: ((R + R^T)/2 - cosθ I) / (1 - cosθ) = u u^T
+        B = (0.5 * (R + R.T) - cos_theta * np.eye(3)) / (1.0 - cos_theta)
+        k = int(np.argmax(np.diag(B)))
+        axis = B[:, k] / np.sqrt(max(B[k, k], _EPS))
+        axis = axis / np.linalg.norm(axis)
         # 用反对称部分修正符号（θ 略小于 π 时有意义）
-        if np.dot(axis, vee(R - R.T)) < 0:
+        asym = vee(R - R.T)
+        if np.linalg.norm(asym) > 1e-12 and np.dot(axis, asym) < 0:
             axis = -axis
-        return theta * axis / np.linalg.norm(axis)
+        return theta * axis
     return theta / (2.0 * np.sin(theta)) * vee(R - R.T)
 
 
@@ -280,6 +282,43 @@ def transform_points(T: np.ndarray, points: np.ndarray) -> np.ndarray:
 
 def se3_from_pos_quat(pos, quat_wxyz) -> np.ndarray:
     return make_se3(quat_to_matrix(quat_wxyz), pos)
+
+
+def se3_adjoint(T: np.ndarray) -> np.ndarray:
+    """SE(3) 伴随矩阵 Ad_T ∈ R^{6x6}，对应旋量顺序 ξ = [v; ω]（线速度在前，角速度在后）"""
+    R, p = T[:3, :3], T[:3, 3]
+    Ad = np.zeros((6, 6))
+    Ad[:3, :3] = R
+    Ad[:3, 3:] = skew(p) @ R
+    Ad[3:, 3:] = R
+    return Ad
+
+
+def se3_exp(xi: np.ndarray) -> np.ndarray:
+    """李代数指数映射 se(3) -> SE(3)，旋量 ξ = [v; ω] ∈ R^6"""
+    xi = np.asarray(xi, dtype=float)
+    v, omega = xi[:3], xi[3:]
+    theta = np.linalg.norm(omega)
+    if theta < 1e-8:
+        return make_se3(np.eye(3) + skew(omega), v)
+    K = skew(omega / theta)
+    R = np.eye(3) + np.sin(theta) * K + (1.0 - np.cos(theta)) * (K @ K)
+    G_over_theta = np.eye(3) + ((1.0 - np.cos(theta)) / theta) * K + ((theta - np.sin(theta)) / theta) * (K @ K)
+    return make_se3(R, G_over_theta @ v)
+
+
+def se3_log(T: np.ndarray) -> np.ndarray:
+    """李群对数映射 SE(3) -> se(3)，返回旋量 ξ = [v; ω] ∈ R^6"""
+    R, p = T[:3, :3], T[:3, 3]
+    omega = so3_log(R)
+    theta = np.linalg.norm(omega)
+    if theta < 1e-8:
+        return np.concatenate([p, omega])
+    K = skew(omega / theta)
+    half = 0.5 * theta
+    G_inv_theta = np.eye(3) - 0.5 * theta * K + (1.0 - half / np.tan(half)) * (K @ K)
+    v = G_inv_theta @ p
+    return np.concatenate([v, omega])
 
 
 # ============================================================================

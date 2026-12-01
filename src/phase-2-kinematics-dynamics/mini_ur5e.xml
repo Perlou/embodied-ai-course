@@ -1,0 +1,40 @@
+<mujoco model="mini_ur5e">
+  <!--
+    Equivalent MuJoCo MJCF nested kinematic tree for mini_ur5e.urdf.
+    Quaternions follow MuJoCo wxyz convention.
+  -->
+  <compiler angle="radian"/>
+
+  <worldbody>
+    <body name="base_link" pos="0 0 0" quat="1 0 0 0">
+      <body name="shoulder_link" pos="0 0 0.1625" quat="1 0 0 0">
+        <joint name="shoulder_pan_joint" type="hinge" axis="0 0 1" range="-6.2831853 6.2831853"/>
+        <body name="upper_arm_link" pos="0 0 0" quat="1 0 0 0">
+          <joint name="shoulder_lift_joint" type="hinge" axis="0 -1 0" range="-6.2831853 6.2831853"/>
+          <body name="forearm_link" pos="-0.425 0 0" quat="1 0 0 0">
+            <joint name="elbow_joint" type="hinge" axis="0 -1 0" range="-3.1415926 3.1415926"/>
+            <body name="wrist_1_link" pos="-0.3922 0 0" quat="1 0 0 0">
+              <joint name="wrist_1_joint" type="hinge" axis="0 -1 0" range="-6.2831853 6.2831853"/>
+              <body name="wrist_2_link" pos="0 -0.1333 0" quat="1 0 0 0">
+                <joint name="wrist_2_joint" type="hinge" axis="0 0 -1" range="-6.2831853 6.2831853"/>
+                <body name="wrist_3_link" pos="0 0 -0.0997" quat="1 0 0 0">
+                  <joint name="wrist_3_joint" type="hinge" axis="0 -1 0" range="-6.2831853 6.2831853"/>
+                  <!-- Fixed child bodies omit <joint> in MJCF -->
+                  <body name="ee_flange" pos="0 -0.0996 0" quat="0.7071067811865476 0.7071067811865475 0 0">
+                    <body name="wrist_cam_link" pos="0 -0.05 0.03" quat="1 0 0 0"/>
+                    <body name="left_finger" pos="0.015 0 0.08" quat="1 0 0 0">
+                      <joint name="left_finger_joint" type="slide" axis="1 0 0" range="0.0 0.04"/>
+                    </body>
+                    <body name="right_finger" pos="-0.015 0 0.08" quat="1 0 0 0">
+                      <joint name="right_finger_joint" type="slide" axis="-1 0 0" range="0.0 0.04"/>
+                    </body>
+                  </body>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+</mujoco>

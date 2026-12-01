@@ -95,6 +95,11 @@ embodied-ai-course/
   python src/phase-1-spatial-math/05-lie-algebra-6d-rot.py
   ```
 - **Phase 2: 机器人运动学与动力学基础** — [README](./src/phase-2-kinematics-dynamics/README.md) | [CONCEPT](./src/phase-2-kinematics-dynamics/CONCEPT.md)
+  ```bash
+  python src/phase-2-kinematics-dynamics/03-poe-screw-theory.py
+  python src/phase-2-kinematics-dynamics/06-constrained-qp-ik.py
+  python src/phase-2-kinematics-dynamics/07-lagrangian-dynamics.py
+  ```
 - **Phase 3: 物理仿真引擎核心 (MuJoCo & Gymnasium)** — [README](./src/phase-3-physics-simulation/README.md) | [CONCEPT](./src/phase-3-physics-simulation/CONCEPT.md)
 - **Phase 4: 机器人软件工程与中间件 (ROS 2 & LeRobot)** — [README](./src/phase-4-robotics-middleware/README.md) | [CONCEPT](./src/phase-4-robotics-middleware/CONCEPT.md)
 
@@ -134,9 +139,9 @@ embodied-ai-course/
 
 | 阶段 | 主题 | 核心概念 (`CONCEPT.md`) | 代码进度 | 状态 |
 | :--- | :--- | :---: | :---: | :--- |
-| **Phase 1** | 3D 空间数学与刚体变换 | ✅ 已就绪 | 6/6 | 🚀 进行中 |
-| **Phase 2** | 机器人运动学与动力学基础 | ✅ 已就绪 | 0/7 | ⏳ 待开始 |
-| **Phase 3** | 物理仿真引擎核心 | ✅ 已就绪 | 0/7 | ⏳ 待开始 |
+| **Phase 1** | 3D 空间数学与刚体变换 | ✅ 已就绪 | 6/6 | ✅ 已完成 |
+| **Phase 2** | 机器人运动学与动力学基础 | ✅ 已就绪 | 7/7 | ✅ 已完成 |
+| **Phase 3** | 物理仿真引擎核心 | ✅ 已就绪 | 0/7 | 🚀 下一阶段 |
 | **Phase 4** | 机器人软件工程与中间件 | ✅ 已就绪 | 0/6 | ⏳ 待开始 |
 | **Phase 5** | 具身三维感知与空间智能 | ✅ 已就绪 | 0/8 | ⏳ 待开始 |
 | **Phase 6** | 运动规划与现代控制理论 | ✅ 已就绪 | 0/7 | ⏳ 待开始 |

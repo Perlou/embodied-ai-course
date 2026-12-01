@@ -1,8 +1,8 @@
 # 🗺️ 具身智能系统课程学习路线图
 
-> **当前状态**: 🚀 第 1 阶段进行中 (`Phase 1: 3D 空间数学与刚体变换`)  
-> **概念文档覆盖**: 12/12 阶段 `CONCEPT.md` 全部就绪  
-> **代码实训进度**: Phase 1 已就绪 (6/86 规划脚本)
+> **当前状态**: 🚀 第 1–2 阶段已完成，即将进入 `Phase 3: 物理仿真引擎核心 (MuJoCo & Gymnasium)`  
+> **概念文档覆盖**: 12/12 阶段 `CONCEPT.md` 与 `README.md` 全部就绪  
+> **代码实训进度**: Phase 1–2 已就绪并通过验证 (13/86 规划脚本)
 
 ---
 
@@ -15,9 +15,9 @@ graph TD
     classDef future fill:#f8f9fa,stroke:#6c757d,stroke-width:2px,stroke-dasharray: 5 5;
 
     subgraph Part1["第一部分：具身基石——空间数学、本体与仿真 (5-6周)"]
-        P1["Phase 1: 3D空间数学与刚体变换"]:::current
-        P2["Phase 2: 机器人运动学与动力学"]:::future
-        P3["Phase 3: 物理仿真引擎核心 MuJoCo"]:::future
+        P1["Phase 1: 3D空间数学与刚体变换"]:::done
+        P2["Phase 2: 机器人运动学与动力学"]:::done
+        P3["Phase 3: 物理仿真引擎核心 MuJoCo"]:::current
         P4["Phase 4: 机器人软件工程与中间件"]:::future
     end
 
@@ -59,19 +59,19 @@ graph TD
 建立三维物理世界的直觉与工程底座，彻底打通坐标系、机械臂几何模型与物理引擎状态机。
 
 #### Phase 1: 3D 空间数学与刚体变换
-- [ ] 右手定则、正交旋转矩阵 $SO(3)$ 与欧拉角万向节死锁机理
-- [ ] 单位四元数 (`wxyz` vs `xyzw` 规范) 与球面插值 SLERP
-- [ ] 齐次变换矩阵 $SE(3)$ 与手眼坐标变换链
-- [ ] 李群/李代数 ($so(3)/se(3)$) 指数映射与神经网络 6D 连续旋转表征
-- [ ] **实战**: 迷你版 ROS 2 `TF2` 动态坐标变换树构建与三维可视化
+- [x] 右手定则、正交旋转矩阵 $SO(3)$ 与欧拉角万向节死锁机理
+- [x] 单位四元数 (`wxyz` vs `xyzw` 规范) 与球面插值 SLERP
+- [x] 齐次变换矩阵 $SE(3)$ 与手眼坐标变换链
+- [x] 李群/李代数 ($so(3)/se(3)$) 指数映射与神经网络 6D 连续旋转表征
+- [x] **实战**: 迷你版 ROS 2 `TF2` 动态坐标变换树构建与三维可视化
 
 #### Phase 2: 机器人运动学与动力学基础
-- [ ] 解析 URDF 与 MJCF 机器人连杆—关节树拓扑
-- [ ] 正运动学：DH 参数法 vs 现代旋量指数积公式 (PoE)
-- [ ] 空间/物体雅可比矩阵、奇异位形与可操作度椭球
-- [ ] 数值逆运动学：阻尼最小二乘 (DLS) 与带限位约束的二次规划 (QP-IK)
-- [ ] 拉格朗日动力学方程 $M(q)\ddot{q} + C(q,\dot{q})\dot{q} + g(q) = \tau$ 与重力补偿
-- [ ] **实战**: 6-DoF 工业机械臂通用逆运动学求解器
+- [x] 解析 URDF 与 MJCF 机器人连杆—关节树拓扑
+- [x] 正运动学：DH 参数法 vs 现代旋量指数积公式 (PoE)
+- [x] 空间/物体雅可比矩阵、奇异位形与可操作度椭球
+- [x] 数值逆运动学：阻尼最小二乘 (DLS) 与带限位约束的二次规划 (QP-IK)
+- [x] 拉格朗日动力学方程 $M(q)\ddot{q} + C(q,\dot{q})\dot{q} + g(q) = \tau$ 与重力补偿
+- [x] **实战**: 6-DoF 工业机械臂通用逆运动学求解器
 
 #### Phase 3: 物理仿真引擎核心
 - [ ] 理解 MuJoCo `mjModel`（静态拓扑）与 `mjData`（动态状态）分离架构
@@ -157,9 +157,9 @@ graph TD
 
 | 里程碑项目 | 对应阶段 | 核心技术栈 | 运行算力 | 状态 |
 | :--- | :---: | :--- | :---: | :--- |
-| **1. 动态机器人坐标变换树引擎** | Phase 1 | $SO(3)/SE(3)$, 四元数 SLERP, Python | Mac 本地 | ⏳ 待完成 |
-| **2. 6-DoF 机械臂数值与约束 IK 求解器** | Phase 2 | URDF/MJCF, 雅可比伪逆, DLS, QP-IK | Mac 本地 | ⏳ 待开始 |
-| **3. MuJoCo 桌面抓取环境与遥操作数采器** | Phase 3–4 | MuJoCo 3, Gymnasium, LeRobotDataset | Mac 本地 | ⏳ 待开始 |
+| **1. 动态机器人坐标变换树引擎** | Phase 1 | $SO(3)/SE(3)$, 四元数 SLERP, Python | Mac 本地 | ✅ 已就绪 |
+| **2. 6-DoF 机械臂数值与约束 IK 求解器** | Phase 2 | URDF/MJCF, 雅可比伪逆, DLS, QP-IK | Mac 本地 | ✅ 已就绪 |
+| **3. MuJoCo 桌面抓取环境与遥操作数采器** | Phase 3–4 | MuJoCo 3, Gymnasium, LeRobotDataset | Mac 本地 | 🚀 下一阶段 |
 | **4. 开放词汇 RGB-D 6DoF 抓取位姿检测器** | Phase 5 | 点云反投影, DINOv2, 法向碰撞采样 | Mac 本地 | ⏳ 待开始 |
 | **5. RRT* 避障与柔顺阻抗擦拭控制器** | Phase 6 | RRT*, Minimum-Jerk, 笛卡尔阻抗控制 | Mac 本地 | ⏳ 待开始 |
 | **6. GPU 并行强化学习灵巧操作策略** | Phase 7 | PPO/SAC, GAE, MJX / VectorEnv | 本地 / 云端 GPU | ⏳ 待开始 |

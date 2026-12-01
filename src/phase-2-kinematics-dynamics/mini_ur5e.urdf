@@ -1,0 +1,97 @@
+<?xml version="1.0"?>
+<!--
+  Compact UR5e 6-DoF Arm + 2-Finger Prismatic Gripper + Fixed Wrist Camera (URDF)
+  Units: SI (meters, radians). Zero-pose matches UR5e Standard DH & PoE frames.
+-->
+<robot name="mini_ur5e">
+  <link name="base_link"/>
+  <link name="shoulder_link"/>
+  <link name="upper_arm_link"/>
+  <link name="forearm_link"/>
+  <link name="wrist_1_link"/>
+  <link name="wrist_2_link"/>
+  <link name="wrist_3_link"/>
+  <link name="ee_flange"/>
+  <link name="wrist_cam_link"/>
+  <link name="left_finger"/>
+  <link name="right_finger"/>
+
+  <!-- 6 Revolute Arm Joints -->
+  <joint name="shoulder_pan_joint" type="revolute">
+    <parent link="base_link"/>
+    <child link="shoulder_link"/>
+    <origin xyz="0 0 0.1625" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-6.2831853" upper="6.2831853" effort="150" velocity="3.14"/>
+  </joint>
+
+  <joint name="shoulder_lift_joint" type="revolute">
+    <parent link="shoulder_link"/>
+    <child link="upper_arm_link"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0 -1 0"/>
+    <limit lower="-6.2831853" upper="6.2831853" effort="150" velocity="3.14"/>
+  </joint>
+
+  <joint name="elbow_joint" type="revolute">
+    <parent link="upper_arm_link"/>
+    <child link="forearm_link"/>
+    <origin xyz="-0.425 0 0" rpy="0 0 0"/>
+    <axis xyz="0 -1 0"/>
+    <limit lower="-3.1415926" upper="3.1415926" effort="150" velocity="3.14"/>
+  </joint>
+
+  <joint name="wrist_1_joint" type="revolute">
+    <parent link="forearm_link"/>
+    <child link="wrist_1_link"/>
+    <origin xyz="-0.3922 0 0" rpy="0 0 0"/>
+    <axis xyz="0 -1 0"/>
+    <limit lower="-6.2831853" upper="6.2831853" effort="28" velocity="6.28"/>
+  </joint>
+
+  <joint name="wrist_2_joint" type="revolute">
+    <parent link="wrist_1_link"/>
+    <child link="wrist_2_link"/>
+    <origin xyz="0 -0.1333 0" rpy="0 0 0"/>
+    <axis xyz="0 0 -1"/>
+    <limit lower="-6.2831853" upper="6.2831853" effort="28" velocity="6.28"/>
+  </joint>
+
+  <joint name="wrist_3_joint" type="revolute">
+    <parent link="wrist_2_link"/>
+    <child link="wrist_3_link"/>
+    <origin xyz="0 0 -0.0997" rpy="0 0 0"/>
+    <axis xyz="0 -1 0"/>
+    <limit lower="-6.2831853" upper="6.2831853" effort="28" velocity="6.28"/>
+  </joint>
+
+  <!-- Fixed Tool Flange & Eye-in-Hand Wrist Camera -->
+  <joint name="ee_fixed_joint" type="fixed">
+    <parent link="wrist_3_link"/>
+    <child link="ee_flange"/>
+    <origin xyz="0 -0.0996 0" rpy="1.5707963267948966 0 0"/>
+  </joint>
+
+  <joint name="wrist_cam_joint" type="fixed">
+    <parent link="ee_flange"/>
+    <child link="wrist_cam_link"/>
+    <origin xyz="0 -0.05 0.03" rpy="0 0 0"/>
+  </joint>
+
+  <!-- 2 Prismatic Parallel Gripper Fingers -->
+  <joint name="left_finger_joint" type="prismatic">
+    <parent link="ee_flange"/>
+    <child link="left_finger"/>
+    <origin xyz="0.015 0 0.08" rpy="0 0 0"/>
+    <axis xyz="1 0 0"/>
+    <limit lower="0.0" upper="0.04" effort="20" velocity="0.2"/>
+  </joint>
+
+  <joint name="right_finger_joint" type="prismatic">
+    <parent link="ee_flange"/>
+    <child link="right_finger"/>
+    <origin xyz="-0.015 0 0.08" rpy="0 0 0"/>
+    <axis xyz="-1 0 0"/>
+    <limit lower="0.0" upper="0.04" effort="20" velocity="0.2"/>
+  </joint>
+</robot>

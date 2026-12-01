@@ -1,0 +1,89 @@
+<mujoco model="tabletop_arm_pick">
+  <compiler angle="radian" autolimits="true"/>
+  <option timestep="0.002" integrator="implicitfast" cone="elliptic" impratio="10" gravity="0 0 -9.81"/>
+
+  <visual>
+    <map znear="0.02" zfar="4.0"/>
+  </visual>
+
+  <default>
+    <joint damping="2.5" armature="0.02"/>
+    <geom condim="4" friction="1.2 0.02 0.001" solref="0.008 1.0" solimp="0.95 0.99 0.001"/>
+    <default class="visual_only">
+      <geom contype="0" conaffinity="0" group="2"/>
+    </default>
+  </default>
+
+  <worldbody>
+    <light name="top_light" pos="0.2 0.0 1.4" dir="0 0 -1" diffuse="0.85 0.85 0.85"/>
+    <geom name="floor_table" type="plane" size="0.8 0.8 0.01" rgba="0.88 0.89 0.91 1"/>
+
+    <!-- 全局第三视角相机 (Eye-to-Hand) -->
+    <camera name="table_cam" pos="0.68 -0.38 0.48" xyaxes="0.49 0.87 0 -0.46 0.26 0.85" fovy="45"/>
+
+    <!-- 绿色放置目标托盘区域 (仅视觉 + 薄底垫) -->
+    <site name="goal_site" pos="0.28 0.18 0.02" size="0.045 0.045 0.003" type="box" rgba="0.15 0.78 0.38 0.45"/>
+
+    <!-- 4-DoF 笛卡尔/关节桌面机械臂 + 对称耦合平行二指夹爪 -->
+    <body name="arm_column" pos="0.0 0.0 0.0">
+      <geom class="visual_only" type="cylinder" fromto="0 0 0 0 0 0.42" size="0.035" rgba="0.24 0.27 0.32 1"/>
+
+      <body name="carriage_x" pos="0.26 0.0 0.34">
+        <joint name="slide_x" type="slide" axis="1 0 0" range="-0.16 0.22" damping="18.0"/>
+        <joint name="slide_y" type="slide" axis="0 1 0" range="-0.28 0.28" damping="18.0"/>
+        <joint name="slide_z" type="slide" axis="0 0 1" range="-0.24 0.12" damping="22.0"/>
+        <joint name="wrist_yaw" type="hinge" axis="0 0 1" range="-3.14 3.14" damping="1.5"/>
+
+        <geom name="palm_geom" type="box" size="0.028 0.046 0.016" mass="0.35" rgba="0.28 0.32 0.38 1"/>
+        <site name="ee_site" pos="0 0 -0.052" size="0.006" rgba="0.95 0.6 0.1 1"/>
+        <site name="imu_site" pos="0 0 0.01" size="0.005"/>
+
+        <!-- 腕部第一视角相机 (Eye-in-Hand, 俯视夹爪指尖之间) -->
+        <camera name="wrist_cam" pos="0.045 0.0 -0.005" xyaxes="0 -1 0 0.92 0 -0.39" fovy="58"/>
+
+        <body name="left_finger" pos="0 0.042 -0.046">
+          <joint name="finger_l" type="slide" axis="0 -1 0" range="0.0 0.036" damping="3.0" armature="0.005"/>
+          <geom name="pad_l" type="box" size="0.012 0.006 0.026" mass="0.04" rgba="0.18 0.56 0.86 1"/>
+        </body>
+
+        <body name="right_finger" pos="0 -0.042 -0.046">
+          <joint name="finger_r" type="slide" axis="0 1 0" range="0.0 0.036" damping="3.0" armature="0.005"/>
+          <geom name="pad_r" type="box" size="0.012 0.006 0.026" mass="0.04" rgba="0.18 0.56 0.86 1"/>
+        </body>
+      </body>
+    </body>
+
+    <!-- 待抓取自由浮动目标物块 (7D qpos [x,y,z, qw,qx,qy,qz] + 6D qvel) -->
+    <body name="target_cube" pos="0.26 -0.10 0.022">
+      <freejoint name="cube_free"/>
+      <geom name="cube_geom" type="box" size="0.020 0.020 0.020" mass="0.075" rgba="0.88 0.22 0.20 1"/>
+    </body>
+  </worldbody>
+
+  <!-- 齿轮齿条对称耦合：右手指严格镜像跟随左手指 -->
+  <equality>
+    <joint name="gripper_sym" joint1="finger_l" joint2="finger_r" polycoef="0 1 0 0 0" solref="0.004 1" solimp="0.99 0.999 0.0001"/>
+  </equality>
+
+  <!-- 位置伺服执行器（全部显式配置 ctrlrange 与 forcerange 力限幅！） -->
+  <actuator>
+    <position name="act_x" joint="slide_x" kp="350" kv="38" ctrlrange="-0.16 0.22" forcerange="-90 90"/>
+    <position name="act_y" joint="slide_y" kp="350" kv="38" ctrlrange="-0.28 0.28" forcerange="-90 90"/>
+    <position name="act_z" joint="slide_z" kp="450" kv="48" ctrlrange="-0.24 0.12" forcerange="-110 110"/>
+    <position name="act_yaw" joint="wrist_yaw" kp="25" kv="2.5" ctrlrange="-3.14 3.14" forcerange="-15 15"/>
+    <position name="act_gripper" joint="finger_l" kp="130" kv="12" ctrlrange="0.0 0.036" forcerange="-28 28"/>
+  </actuator>
+
+  <!-- 可部署物理传感器组 -->
+  <sensor>
+    <jointpos name="sens_qx" joint="slide_x"/>
+    <jointpos name="sens_qy" joint="slide_y"/>
+    <jointpos name="sens_qz" joint="slide_z"/>
+    <jointpos name="sens_grip" joint="finger_l"/>
+    <jointvel name="sens_vx" joint="slide_x"/>
+    <accelerometer name="sens_acc" site="imu_site"/>
+    <gyro name="sens_gyro" site="imu_site"/>
+    <force name="sens_ee_force" site="ee_site"/>
+    <torque name="sens_ee_torque" site="ee_site"/>
+  </sensor>
+</mujoco>

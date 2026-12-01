@@ -10,7 +10,13 @@
 from __future__ import annotations
 
 import os
+import tempfile
 from pathlib import Path
+
+if "MPLCONFIGDIR" not in os.environ:
+    _default_mpl = Path.home() / ".matplotlib"
+    if not os.access(_default_mpl if _default_mpl.exists() else Path.home(), os.W_OK):
+        os.environ["MPLCONFIGDIR"] = str(Path(tempfile.gettempdir()) / "matplotlib-embodied-ai")
 
 import matplotlib
 
