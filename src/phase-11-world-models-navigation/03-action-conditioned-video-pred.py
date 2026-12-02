@@ -157,7 +157,7 @@ def main() -> None:
     opt_b = torch.optim.AdamW(blind_wm.parameters(), lr=3e-3)
     opt_p = torch.optim.AdamW(proper_wm.parameters(), lr=3.5e-3)
 
-    for _ in range(180):
+    for _ in range(260):
         idx = torch.randint(0, len(F_tr), (128,))
         lb = F.mse_loss(blind_wm(F_tr[idx], A_tr[idx]), Fn_tr[idx])
         opt_b.zero_grad()
@@ -184,10 +184,10 @@ def main() -> None:
     def run_visual_goal_mpc(model: nn.Module) -> np.ndarray:
         cur_p = p_start.copy()
         traj = [cur_p.copy()]
-        for _ in range(12):
-            f0 = extractor.encode_positions(torch.from_numpy(cur_p).unsqueeze(0)).expand(128, -1, -1, -1)
-            # 随机采样 128 条 H=4 步动作序列在特征空间前滚！
-            cand_a = torch.rand((128, 4, 2)) * 2.0 - 1.0
+        for _ in range(18):
+            f0 = extractor.encode_positions(torch.from_numpy(cur_p).unsqueeze(0)).expand(160, -1, -1, -1)
+            # 随机采样 160 条 H=4 步动作序列在特征空间前滚！
+            cand_a = torch.rand((160, 4, 2)) * 2.0 - 1.0
             f_roll = f0
             with torch.no_grad():
                 for h in range(4):

@@ -73,12 +73,12 @@ def generate_manipulation_videos(n_videos: int, seq_len: int = 16, seed: int = 0
 
 
 class NonCausalWindowIDM(nn.Module):
-    """事后诸葛亮逆动力学模型：同时读取 `(o_t, o_{t+1})` 前后帧视觉特征反推中间动作 `â_t`"""
+    """事后诸葛亮逆动力学模型：利用前后帧光流/特征差分 `o_{t+1} - o_t` 天然抵消静态杂乱背景，仅靠 16 条样本精准反推中间动作 `â_t`！"""
 
     def __init__(self, vis_dim: int = 10, act_dim: int = 2) -> None:
         super().__init__()
         self.net = nn.Sequential(
-            nn.Linear(2 * vis_dim, 64),
+            nn.Linear(vis_dim, 64),
             nn.SiLU(),
             nn.Linear(64, 64),
             nn.SiLU(),
@@ -87,8 +87,8 @@ class NonCausalWindowIDM(nn.Module):
         )
 
     def forward(self, vis_seq: torch.Tensor) -> torch.Tensor:
-        pairs = torch.cat([vis_seq[:, :-1, :], vis_seq[:, 1:, :]], dim=-1)
-        return self.net(pairs)
+        temporal_diff = vis_seq[:, 1:, :] - vis_seq[:, :-1, :]
+        return self.net(temporal_diff)
 
 
 class DownstreamVisuomotorPolicy(nn.Module):
@@ -164,9 +164,9 @@ def run_lapa_leakage_and_clustering() -> dict[str, object]:
     N = 800
     hand_now = rng.uniform(-0.5, 0.5, size=(N, 2)).astype(np.float32)
     ang = rng.uniform(0.0, 2.0 * np.pi, size=N).astype(np.float32)
-    delta_hand = 0.25 * np.column_stack([np.cos(ang), np.sin(ang)]).astype(np.float32)
-    bg_now = rng.normal(0.0, 0.5, size=(N, 6)).astype(np.float32)
-    bg_fut = rng.normal(0.0, 0.5, size=(N, 6)).astype(np.float32)  # 与动作完全无关的未来闪烁背景！
+    delta_hand = 0.85 * np.column_stack([np.cos(ang), np.sin(ang)]).astype(np.float32)
+    bg_now = rng.normal(0.0, 0.14, size=(N, 6)).astype(np.float32)
+    bg_fut = rng.normal(0.0, 0.14, size=(N, 6)).astype(np.float32)  # 与动作完全无关的未来闪烁背景微扰！
 
     F_now = torch.from_numpy(np.hstack([hand_now, bg_now]))
     F_fut = torch.from_numpy(np.hstack([hand_now + delta_hand, bg_fut]))

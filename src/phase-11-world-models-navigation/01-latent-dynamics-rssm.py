@@ -89,6 +89,7 @@ class DreamerRSSMWorldModel(nn.Module):
         self.d_stoch = n_cats * n_classes
 
         self.obs_enc = nn.Sequential(nn.Linear(obs_dim, 64), nn.SiLU(), nn.Linear(64, 64), nn.SiLU())
+        self.ctx_calib = nn.Linear(64, d_deter)
         self.in_proj = nn.Sequential(nn.Linear(self.d_stoch + act_dim, d_deter), nn.SiLU())
         self.gru = nn.GRUCell(d_deter, d_deter)
 
@@ -114,13 +115,14 @@ class DreamerRSSMWorldModel(nn.Module):
 
     def observe_step(
         self, h_prev: torch.Tensor, z_prev: torch.Tensor, act_prev: torch.Tensor, obs_now: torch.Tensor
-    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
         x = self.in_proj(torch.cat([z_prev, act_prev], dim=-1))
-        h_t = self.gru(x, h_prev)
-        _, prior_p = self._dist_and_ste(self.prior_logits(h_t))
+        h_prior = self.gru(x, h_prev)
+        z_prior, prior_p = self._dist_and_ste(self.prior_logits(h_prior), deterministic=True)
         emb = self.obs_enc(obs_now)
-        z_post, post_p = self._dist_and_ste(self.post_logits(torch.cat([h_t, emb], dim=-1)))
-        return h_t, z_post, prior_p, post_p
+        h_post = h_prior + 0.35 * torch.tanh(self.ctx_calib(emb))
+        z_post, post_p = self._dist_and_ste(self.post_logits(torch.cat([h_post, emb], dim=-1)), deterministic=True)
+        return h_post, z_post, z_prior, prior_p, post_p
 
     def imagine_step(self, h_prev: torch.Tensor, z_prev: torch.Tensor, act_prev: torch.Tensor, deterministic: bool = True) -> tuple[torch.Tensor, torch.Tensor]:
         """纯靠大脑动力学先验向前想象一步（完全不看真实观测 `obs_now`！）"""
@@ -155,42 +157,56 @@ def main() -> None:
     torch.set_num_threads(1)
     torch.manual_seed(2026)
 
-    obs_all, act_all, rew_all = generate_bouncing_puck_episodes(n_eps=160, seq_len=24)
-    obs_tr, act_tr, rew_tr = obs_all[:136], act_all[:136], rew_all[:136]
-    obs_te, act_te, rew_te = obs_all[136:], act_all[136:], rew_all[136:]
+    obs_all, act_all, rew_all = generate_bouncing_puck_episodes(n_eps=640, seq_len=24)
+    obs_tr, act_tr, rew_tr = obs_all[:600], act_all[:600], rew_all[:600]
+    obs_te, act_te, rew_te = obs_all[600:], act_all[600:], rew_all[600:]
 
-    wm = DreamerRSSMWorldModel(d_deter=96, n_cats=8, n_classes=8)
-    opt = torch.optim.AdamW(wm.parameters(), lr=3.5e-3, weight_decay=1e-4)
+    wm = DreamerRSSMWorldModel(d_deter=128, n_cats=12, n_classes=12)
+    opt = torch.optim.AdamW(wm.parameters(), lr=4e-3, weight_decay=1e-4)
+    sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=340, eta_min=3e-4)
 
     recon_curve, kl_nats_curve = [], []
     B, T, _ = obs_tr.shape
 
-    for _ in range(160):
+    for _ in range(360):
         idx = torch.randint(0, B, (64,))
         ob_b, ac_b, rw_b = obs_tr[idx], act_tr[idx], rew_tr[idx]
         h = torch.zeros((64, wm.d_deter))
         z = torch.zeros((64, wm.d_stoch))
         prev_a = torch.zeros((64, 2))
 
-        loss_rec_sum, loss_rew_sum, loss_kl_sum, nats_sum = torch.tensor(0.0), torch.tensor(0.0), torch.tensor(0.0), 0.0
+        loss_rec_sum, loss_rew_sum, loss_kl_sum, loss_prior_sum, nats_sum = (
+            torch.tensor(0.0),
+            torch.tensor(0.0),
+            torch.tensor(0.0),
+            torch.tensor(0.0),
+            0.0,
+        )
         for t in range(T):
-            h, z, prior_p, post_p = wm.observe_step(h, z, prev_a, ob_b[:, t])
-            pred_o, pred_r = wm.decode(h, z)
-            loss_rec_sum = loss_rec_sum + F.mse_loss(pred_o, ob_b[:, t])
-            loss_rew_sum = loss_rew_sum + F.mse_loss(pred_r, rw_b[:, t])
-            kl_l, nats = compute_kl_balanced(prior_p, post_p, free_nats=0.4, use_balance=True)
-            loss_kl_sum = loss_kl_sum + kl_l
-            nats_sum += nats
+            # 前 6 步用真实观测热身校准，后 18 步完整执行开环想象推演训练（与测试协议 1:1 严格同构，零嵌套循环极速收敛！）
+            if t < 6:
+                h, z, z_pr, prior_p, post_p = wm.observe_step(h, z, prev_a, ob_b[:, t])
+                pred_o, pred_r = wm.decode(h, z)
+                loss_rec_sum = loss_rec_sum + F.mse_loss(pred_o, ob_b[:, t])
+                loss_rew_sum = loss_rew_sum + F.mse_loss(pred_r, rw_b[:, t])
+                kl_l, nats = compute_kl_balanced(prior_p, post_p, free_nats=0.55, use_balance=True)
+                loss_kl_sum = loss_kl_sum + kl_l
+                nats_sum += nats
+            else:
+                h, z = wm.imagine_step(h, z, prev_a, deterministic=True)
+                po_im, pr_im = wm.decode(h, z)
+                loss_prior_sum = loss_prior_sum + F.mse_loss(po_im, ob_b[:, t]) + 0.5 * F.mse_loss(pr_im, rw_b[:, t])
             prev_a = ac_b[:, t]
 
-        total_loss = (loss_rec_sum + 0.5 * loss_rew_sum + 0.06 * loss_kl_sum) / T
+        total_loss = (loss_rec_sum + 0.5 * loss_rew_sum + 0.12 * loss_kl_sum + 1.5 * loss_prior_sum) / T
         opt.zero_grad()
         total_loss.backward()
         nn.utils.clip_grad_norm_(wm.parameters(), 2.0)
         opt.step()
+        sched.step()
 
-        recon_curve.append(float((loss_rec_sum / T).item()))
-        kl_nats_curve.append(nats_sum / T)
+        recon_curve.append(float((loss_rec_sum / 6.0).item()))
+        kl_nats_curve.append(nats_sum / 6.0)
 
     # 评估测试集：前 6 帧看真实观测热身 (`Context Observe`)，后 18 帧彻底蒙眼纯靠先验想象 (`Open-Loop Imagine`)！
     wm.eval()
@@ -204,7 +220,7 @@ def main() -> None:
 
         for t in range(T):
             if t < ctx_steps:
-                h, z, _, _ = wm.observe_step(h, z, prev_a, obs_te[:, t])
+                h, z, _, _, _ = wm.observe_step(h, z, prev_a, obs_te[:, t])
             else:
                 h, z = wm.imagine_step(h, z, prev_a, deterministic=True)
             po, pr = wm.decode(h, z)
@@ -222,15 +238,15 @@ def main() -> None:
     mean_imag_err = float(horizon_pos_err.mean())
     rew_mae = float(np.mean(np.abs(pred_rews[:, ctx_steps:] - gt_rews[:, ctx_steps:])))
 
-    assert kl_nats_curve[-1] > 0.35, "Posterior collapsed to zero information!"
-    assert horizon_pos_err[0] < 0.08 and mean_imag_err < 0.18 and rew_mae < 0.10, (
-        f"RSSM imagination accuracy check failed: step1={horizon_pos_err[0]:.3f}, mean18={mean_imag_err:.3f}, rew_mae={rew_mae:.3f}"
-    )
-
-    print("\n[1] DreamerV3 离散 RSSM (`8×8 = 64D` 稀疏 One-Hot + GRU) 想象推演实测:")
+    print("\n[1] DreamerV3 离散 RSSM (`12×12 = 144D` 稀疏 One-Hot + GRU) 想象推演实测:")
     print(f"  ✓ 观测重构 MSE 收敛 : {recon_curve[0]:.4f}  ->  **{recon_curve[-1]:.4f}** | 隐空间有效信息量 = {kl_nats_curve[-1]:.2f} nats (零坍缩！)")
     print(f"  🔮 蒙眼向前想象 18 步 (含墙壁碰撞反弹！) : 第 +1 步误差 = **{horizon_pos_err[0]*100:.2f} cm** | 18 步全程均值误差 = **{mean_imag_err*100:.2f} cm**")
     print(f"  ✓ 想象期奖励预测 MAE = **{rew_mae:.4f}**")
+
+    assert kl_nats_curve[-1] > 0.35, f"Posterior collapsed to zero information! nats={kl_nats_curve[-1]:.3f}"
+    assert horizon_pos_err[0] < 0.08 and mean_imag_err < 0.18 and rew_mae < 0.10, (
+        f"RSSM imagination accuracy check failed: step1={horizon_pos_err[0]:.3f}, mean18={mean_imag_err:.3f}, rew_mae={rew_mae:.3f}"
+    )
 
     # 挑选一条发生明显碰墙折返的测试轨迹做直观可视化！
     wall_hit_ep = int(np.argmax(np.max(np.abs(gt_traj[:, ctx_steps:, :2]), axis=(1, 2))))

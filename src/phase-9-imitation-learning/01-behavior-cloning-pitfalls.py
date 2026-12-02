@@ -157,16 +157,18 @@ class MixtureDensityPolicy(nn.Module):
         return -torch.logsumexp(log_pi + comp_lp, dim=-1).mean()
 
     @torch.no_grad()
-    def sample_mode(self, obs: torch.Tensor, initial_fork_choice: int | None = None) -> np.ndarray:
+    def sample_mode(self, obs: torch.Tensor, committed_side: int = 0) -> np.ndarray:
         log_pi, mu, _ = self.forward(obs)
         probs = log_pi.exp().squeeze(0).numpy()
-        # 在分叉起点 (|x| < 0.03) 按指定/采样模态破缺对称性；离开中轴进入单峰左/右半区后跟随最高混合权重分支！
-        if initial_fork_choice is not None and abs(float(obs[0, 0])) < 0.03:
-            # 按动作 x 分量排序使 0 恒代表左转分支 (dx < 0)，1 恒代表右转分支 (dx > 0)
-            order = np.argsort(mu[0, :, 0].numpy())
-            k_sel = int(order[initial_fork_choice])
-        else:
+        # 过滤掉在单峰区域权重趋近于 0 的休眠分量，仅在活跃模态 (prob > 0.18) 中按左右承诺分支一致选取！
+        active_k = np.where(probs > 0.18)[0]
+        if len(active_k) == 0:
             k_sel = int(np.argmax(probs))
+        elif len(active_k) == 1:
+            k_sel = int(active_k[0])
+        else:
+            order = active_k[np.argsort(mu[0, active_k, 0].numpy())]
+            k_sel = int(order[0] if committed_side == 0 else order[-1])
         return mu[0, k_sel].numpy()
 
 
@@ -175,22 +177,25 @@ def run_multimodal_obstacle_experiment() -> dict[str, np.ndarray | float]:
     torch.manual_seed(7)
 
     obs_center = np.array([0.0, 0.0])
-    obs_radius = 0.11
+    obs_radius = 0.12
     start_xy = np.array([0.0, -0.34])
     goal_xy = np.array([0.0, 0.34])
 
-    # 生成 80 条对称双峰人类专家轨迹：40 条走左大弧 (-X)，40 条走右大弧 (+X)，起点立刻急转破缺对称！
+    # 生成 120 条对称双峰贝塞尔绕障轨迹：起点 x0 ∈ [-0.12, +0.12] 宽带覆盖，但无论偏左偏右均 50% 走左弧、50% 走右弧！
+    # 这使得整个接近漏斗区内任意状态 s=(x,y) 都同时存在左绕与右绕专家样本，MSE 条件期望 E[da|s] 形成指向 (0,0) 障碍中心的稳定吸引子！
     demo_s, demo_a, demo_paths = [], [], []
-    for i in range(80):
-        sign = -1.0 if i < 40 else 1.0
-        u = np.linspace(0.0, 1.0, 35)
-        px = sign * (0.28 + rng.normal(0.0, 0.005)) * (np.maximum(np.sin(np.pi * u), 0.0) ** 0.70)
-        py = -0.34 + 0.68 * u
-        pts = np.stack([px, py], axis=-1)
-        demo_paths.append(pts)
-        vels = np.diff(pts, axis=0)
-        demo_s.append(pts[:-1])
-        demo_a.append(vels)
+    for pair_i in range(60):
+        x0 = float(rng.uniform(-0.12, 0.12))
+        for sign in (-1.0, 1.0):
+            u = np.linspace(0.0, 1.0, 34)
+            ctrl_x = sign * (0.48 + float(rng.normal(0.0, 0.01)))
+            px = ((1.0 - u) ** 2) * x0 + 2.0 * (1.0 - u) * u * ctrl_x + (u**2) * 0.0
+            py = -0.34 + 0.68 * u
+            pts = np.stack([px, py], axis=-1)
+            demo_paths.append(pts)
+            vels = np.diff(pts, axis=0)
+            demo_s.append(pts[:-1])
+            demo_a.append(vels)
 
     S_np = np.concatenate(demo_s, axis=0).astype(np.float32)
     A_np = np.concatenate(demo_a, axis=0).astype(np.float32)
@@ -199,7 +204,7 @@ def run_multimodal_obstacle_experiment() -> dict[str, np.ndarray | float]:
     # 1) 训练传统单峰 MSE 行为克隆网络
     mse_bc = nn.Sequential(nn.Linear(2, 64), nn.ReLU(), nn.Linear(64, 64), nn.ReLU(), nn.Linear(64, 2))
     opt_mse = torch.optim.Adam(mse_bc.parameters(), lr=4e-3)
-    for _ in range(300):
+    for _ in range(320):
         loss = F.mse_loss(mse_bc(St), At)
         opt_mse.zero_grad()
         loss.backward()
@@ -208,7 +213,7 @@ def run_multimodal_obstacle_experiment() -> dict[str, np.ndarray | float]:
     # 2) 训练多峰高斯混合网络 (MDN, K=2)
     mdn = MixtureDensityPolicy(obs_dim=2, act_dim=2, num_modes=2)
     opt_mdn = torch.optim.Adam(mdn.parameters(), lr=4e-3)
-    for _ in range(350):
+    for _ in range(420):
         loss = mdn.nll_loss(St, At)
         opt_mdn.zero_grad()
         loss.backward()
@@ -219,14 +224,14 @@ def run_multimodal_obstacle_experiment() -> dict[str, np.ndarray | float]:
         paths = []
         crashes = 0
         for r_i in range(n_runs):
-            p = start_xy + rng.normal(0.0, 0.0005, size=2)
+            p = start_xy + rng.normal(0.0, 0.002, size=2)
             path = [p.copy()]
             hit_obs = False
-            mode_id: int | None = r_i % 2 if is_mdn else None  # 检验两个模态分支各自可达性
-            for step_k in range(36):
+            mode_id = r_i % 2
+            for _ in range(36):
                 pt = torch.tensor(p, dtype=torch.float32).unsqueeze(0)
                 if is_mdn:
-                    da = mdn.sample_mode(pt, initial_fork_choice=mode_id if step_k < 4 else None)
+                    da = mdn.sample_mode(pt, committed_side=mode_id)
                 else:
                     with torch.no_grad():
                         da = mse_bc(pt).squeeze(0).numpy()
@@ -253,6 +258,7 @@ def run_multimodal_obstacle_experiment() -> dict[str, np.ndarray | float]:
 
 
 def main() -> None:
+    torch.set_num_threads(1)
     print("=" * 78)
     print("Phase 9 - 01: 行为克隆两大死穴直观复现 —— O(εT²) 复合误差漂移与多峰 MSE 平均撞墙")
     print("=" * 78)

@@ -43,23 +43,23 @@
 | 文件 | 描述 | 状态 |
 | :--- | :--- | :---: |
 | `CONCEPT.md` | 核心概念深度解析（ACT / Diffusion Policy / Flow Matching / 工程细节） | ✅ |
-| `01-behavior-cloning-pitfalls.py` | 二维绕障仿真直观复现“复合误差漂移”与“多峰演示 MSE 求均值撞墙”两大灾难 | ⏳ |
-| `02-action-chunking-ensembles.py` | 动作分块预测视野 $k$ 分析与时序指数加权平滑集成器 (`exp(-m * i)`) | ⏳ |
-| `03-act-cvae-transformer.py` | 从零完整实现 ACT（训练期 CVAE 编码人类风格隐变量 $z$ + 推理期零先验确定性解码未来动作块） | ⏳ |
-| `04-diffusion-policy-unet1d.py` | 从零实现 Diffusion Policy（1D 时序条件 U-Net + Cosine 噪声调度 + DDIM 10 步加速采样） | ⏳ |
-| `05-flow-matching-policy.py` | 从零实现条件流匹配策略 (Conditional Flow Matching)：最优传输直线向量场训练与 5–10 步欧拉积分实时控制 | ⏳ |
-| `06-visuomotor-film-encoder.py` | 双相机（全局 + 腕部）空间 Softmax 关键点提取与 FiLM 条件层融合本体状态 | ⏳ |
-| `07-action-space-representations.py` | 关节绝对位置 vs 末端相对增量 (Delta EEF + 6D 旋转) 在不同任务上的泛化对标 | ⏳ |
-| `08-pusht-aloha-eval-pipeline.py` | 标准 PushT / 双臂精细交接闭环评测、多模态轨迹可视化与成功率统计（里程碑实战项目 8） | ⏳ |
+| `01-behavior-cloning-pitfalls.py` | 二维绕障仿真直观复现“复合误差漂移”与“多峰演示 MSE 求均值撞墙”两大灾难 | ✅ |
+| `02-action-chunking-ensembles.py` | 动作分块预测视野 $k$ 分析与时序指数加权平滑集成器 (`exp(-m * i)`) | ✅ |
+| `03-act-cvae-transformer.py` | 从零完整实现 ACT（训练期 CVAE 编码人类风格隐变量 $z$ + 推理期零先验确定性解码未来动作块） | ✅ |
+| `04-diffusion-policy-unet1d.py` | 从零实现 Diffusion Policy（1D 时序条件 U-Net + Cosine 噪声调度 + DDIM 10 步加速采样） | ✅ |
+| `05-flow-matching-policy.py` | 从零实现条件流匹配策略 (Conditional Flow Matching)：最优传输直线向量场训练与 5–10 步欧拉积分实时控制 | ✅ |
+| `06-visuomotor-film-encoder.py` | 双相机（全局 + 腕部）空间 Softmax 关键点提取与 FiLM 条件层融合本体状态 | ✅ |
+| `07-action-space-representations.py` | 关节绝对位置 vs 末端相对增量 (Delta EEF + 6D 旋转) 在不同任务上的泛化对标 | ✅ |
+| `08-pusht-aloha-eval-pipeline.py` | 标准 PushT / 双臂精细交接闭环评测、多模态轨迹可视化与成功率统计（里程碑实战项目 8） | ✅ |
 
 依赖的工具库与上游模块：[`src/utils/transforms.py`](../utils/transforms.py)、Phase 4 `LeRobotDataset` 数据读取接口
 
 ---
 
-## 🚀 运行方式（规划脚本）
+## 🚀 运行方式
 
 ```bash
-# 在仓库根目录执行（待对应实战脚本实现后运行）
+# 在仓库根目录执行
 python src/phase-9-imitation-learning/01-behavior-cloning-pitfalls.py
 python src/phase-9-imitation-learning/02-action-chunking-ensembles.py
 python src/phase-9-imitation-learning/03-act-cvae-transformer.py

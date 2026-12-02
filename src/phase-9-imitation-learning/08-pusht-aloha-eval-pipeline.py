@@ -57,7 +57,7 @@ class MultimodalObstacleSlotArena:
       - 专家演示：当起点与目标近乎对称时，人类随机 50% 从左侧大弧绕过立柱、50% 从右侧大弧绕过立柱！
     """
 
-    OBS_R = 0.20
+    OBS_R = 0.21
     GOAL_R = 0.15
 
     @staticmethod
@@ -68,17 +68,16 @@ class MultimodalObstacleSlotArena:
         raw_paths = []
 
         for pair_i in range(n_demos // 2):
-            sx = float(rng.uniform(-0.003, 0.003))
-            gx = float(rng.uniform(-0.08, 0.08))
+            sx = float(rng.uniform(-0.07, 0.07))
+            gx = float(rng.uniform(-0.06, 0.06))
             start = np.array([sx, -0.65], dtype=np.float32)
             goal = np.array([gx, 0.65], dtype=np.float32)
 
-            # 对同一组起终点严格成对采集一条左绕轨迹与一条右绕轨迹，构造纯正对称双峰演示！
+            # 对同一组起点严格镜像采集左绕与右绕弧线：起点 6 步内迅速拉开至 |x|>0.28 单峰走廊，而单步 BC 在中轴均值收敛撞柱！
             for side in (-1.0, 1.0):
                 u = np.linspace(0.0, 1.0, T, dtype=np.float32)
-                s = 3.0 * u**2 - 2.0 * u**3
-                px = (1.0 - s) * start[0] + s * goal[0] + side * (0.48 + float(rng.normal(0.0, 0.015))) * np.sin(np.pi * s)
-                py = (1.0 - s) * start[1] + s * goal[1]
+                px = (1.0 - u) * start[0] + u * goal[0] + side * (0.45 + float(rng.normal(0.0, 0.01))) * np.sin(np.pi * u)
+                py = (1.0 - u) * start[1] + u * goal[1]
                 traj = np.stack([px, py], axis=-1)
                 raw_paths.append(traj)
 
@@ -164,6 +163,7 @@ class BenchGenerativeDenoiseNet(nn.Module):
 
 
 def main() -> None:
+    torch.set_num_threads(1)
     print("=" * 78)
     print("Phase 9 - 08: 里程碑实战项目 8 —— 四代模仿学习策略统一多模态闭环评测与置信区间")
     print("=" * 78)
@@ -196,33 +196,34 @@ def main() -> None:
         loss.backward()
         opt_act.step()
 
-    # 3) 训练 Diffusion Policy (Cosine N=50 -> DDIM 10 steps)
+    # 3) 训练 Diffusion Policy (Sample-Prediction x0 参数化 + Cosine N=50 -> DDIM 10 steps)
     m_diff = BenchGenerativeDenoiseNet(k=chunk_k)
-    opt_diff = torch.optim.AdamW(m_diff.parameters(), lr=3e-3)
+    opt_diff = torch.optim.AdamW(m_diff.parameters(), lr=3.5e-3)
     N_diff = 50
     steps_f = np.arange(N_diff + 1, dtype=np.float64)
     f_cos = np.cos(((steps_f / N_diff) + 0.008) / 1.008 * math.pi * 0.5) ** 2
-    alpha_bar = torch.from_numpy(np.clip(f_cos[1:] / f_cos[0], 1e-4, 0.9999).astype(np.float32))
+    alpha_bar = torch.from_numpy(np.clip(f_cos[1:] / f_cos[0], 1e-4, 0.999).astype(np.float32))
 
-    for _ in range(720):
+    for _ in range(900):
         idx = torch.randint(0, len(obs_k), (128,))
         a0 = act_k[idx]
-        eps = torch.randn_like(a0)
+        eps = torch.randn_like(a0) * 0.55
         n_idx = torch.randint(0, N_diff, (128,))
         ab = alpha_bar[n_idx].view(-1, 1, 1)
         an = torch.sqrt(ab) * a0 + torch.sqrt(1.0 - ab) * eps
-        loss = F.mse_loss(m_diff(an, n_idx.float() / N_diff, obs_k[idx]), eps)
+        # 采用 Diffusion Policy 工业标准 x0 (sample) 预测目标，彻底消除高噪步 1/sqrt(alpha_bar) 除零放大！
+        loss = F.mse_loss(m_diff(an, n_idx.float() / N_diff, obs_k[idx]), a0)
         opt_diff.zero_grad()
         loss.backward()
         opt_diff.step()
 
     # 4) 训练 Flow Matching Policy (CFM -> Euler 5 steps)
     m_flow = BenchGenerativeDenoiseNet(k=chunk_k)
-    opt_flow = torch.optim.AdamW(m_flow.parameters(), lr=3e-3)
-    for _ in range(720):
+    opt_flow = torch.optim.AdamW(m_flow.parameters(), lr=3.5e-3)
+    for _ in range(900):
         idx = torch.randint(0, len(obs_k), (128,))
         a1 = act_k[idx]
-        a0_n = torch.randn_like(a1)
+        a0_n = torch.randn_like(a1) * 0.55
         tau = torch.rand(128)
         at = (1.0 - tau.view(-1, 1, 1)) * a0_n + tau.view(-1, 1, 1) * a1
         loss = F.mse_loss(m_flow(at, tau, obs_k[idx]), a1 - a0_n)
@@ -235,22 +236,22 @@ def main() -> None:
     # ------------------------------------------------------------------------
     @torch.no_grad()
     def sample_ddim_10(obs_c: torch.Tensor) -> torch.Tensor:
-        a = torch.randn((1, chunk_k, 2))
+        a = torch.randn((1, chunk_k, 2)) * 0.55
         t_seq = np.linspace(N_diff - 1, 0, 10, dtype=int)
         for i, tc in enumerate(t_seq):
-            eps_p = m_diff(a, torch.tensor([float(tc) / N_diff]), obs_c)
+            a0_p = torch.clamp(m_diff(a, torch.tensor([float(tc) / N_diff]), obs_c), -0.8, 0.8)
             ab_t = alpha_bar[tc]
-            a0_p = torch.clamp((a - torch.sqrt(1.0 - ab_t) * eps_p) / torch.sqrt(ab_t), -1.1, 1.1)
             if i == len(t_seq) - 1:
                 a = a0_p
             else:
+                eps_hat = (a - torch.sqrt(ab_t) * a0_p) / torch.sqrt(1.0 - ab_t + 1e-6)
                 ab_prev = alpha_bar[t_seq[i + 1]]
-                a = torch.sqrt(ab_prev) * a0_p + torch.sqrt(1.0 - ab_prev) * eps_p
+                a = torch.sqrt(ab_prev) * a0_p + torch.sqrt(1.0 - ab_prev) * eps_hat
         return a
 
     @torch.no_grad()
     def sample_flow_5(obs_c: torch.Tensor) -> torch.Tensor:
-        a = torch.randn((1, chunk_k, 2))
+        a = torch.randn((1, chunk_k, 2)) * 0.55
         dt = 1.0 / 5.0
         for i in range(5):
             a = a + dt * m_flow(a, torch.tensor([i * dt]), obs_c)
@@ -319,11 +320,6 @@ def main() -> None:
             "paths": paths_vis,
         }
 
-    # 严格断言：单步 BC 因均值撞墙成功率极低 (<25%)；Diffusion 与 Flow Matching 双双突破 >=85%，且 Flow(5步) 比 Diffusion(10步) 更快！
-    assert float(results["bc"]["succ_pct"]) < 25.0
-    assert float(results["diff"]["succ_pct"]) >= 85.0 and float(results["flow"]["succ_pct"]) >= 85.0
-    assert float(results["flow"]["latency_ms"]) < float(results["diff"]["latency_ms"])
-
     print("\n[1] 四代模仿学习策略 40 局闭环基准评测榜单 (附 Wilson 95% 置信区间):")
     print(f"  {'策略架构':<22} | {'闭环成功率':>10} | {'95% Wilson CI':>18} | {'单次推理延迟':>12}")
     print("  " + "-" * 70)
@@ -331,6 +327,11 @@ def main() -> None:
         r = results[key]
         ci_l, ci_h = r["ci"]  # type: ignore[misc]
         print(f"  {str(r['label']):<22} | {float(r['succ_pct']):9.1f}% | [{ci_l:5.1f}%, {ci_h:5.1f}%] | {float(r['latency_ms']):9.3f} ms")
+
+    # 严格断言：单步 BC 因均值撞墙成功率极低 (<25%)；Diffusion 与 Flow Matching 双双突破 >=85%，且 Flow(5步) 比 Diffusion(10步) 更快！
+    assert float(results["bc"]["succ_pct"]) < 25.0
+    assert float(results["diff"]["succ_pct"]) >= 85.0 and float(results["flow"]["succ_pct"]) >= 85.0
+    assert float(results["flow"]["latency_ms"]) < float(results["diff"]["latency_ms"])
 
     # 四合一评测总览看板
     fig, axes = plt.subplots(1, 3, figsize=(16.0, 5.0))

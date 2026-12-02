@@ -40,20 +40,20 @@
 | 文件 | 描述 | 状态 |
 | :--- | :--- | :---: |
 | `CONCEPT.md` | 核心概念深度解析（三大世界模型流派、VLA 前瞻过滤与分层 3D 语义场景图导航） | ✅ |
-| `01-latent-dynamics-rssm.py` | 实现 Dreamer 风格循环状态空间模型 (RSSM)，在紧凑隐空间做多步轨迹想象 | ⏳ |
-| `02-tdmpc2-latent-planning.py` | 结合隐空间动力学与 MPPI 交叉熵采样的在线模型预测规划 (TD-MPC2 思想) | ⏳ |
-| `03-action-conditioned-video-pred.py` | 动作条件未来视觉特征/图像帧预测网络 | ⏳ |
-| `04-inverse-dynamics-model-idm.py` | 逆动力学模型 (IDM)：利用少量带标机器人数据训练 IDM，给海量无标签人类操作视频自动打伪动作标签 | ⏳ |
-| `05-world-model-rollout-filter.py` | VLA 采样多组候选动作块 → 世界模型并行前瞻推演 → 价值/碰撞打分择优执行（里程碑实战项目） | ⏳ |
-| `06-semantic-scene-graph-nav.py` | 构建分层三维开放词汇语义场景图（房间 → 家具 → 物体）支持长时空间记忆查询 | ⏳ |
-| `07-vln-waypoint-planner.py` | 视觉语言导航 (VLN) 高层语义路点预测与局部动态避障跟踪 | ⏳ |
+| `01-latent-dynamics-rssm.py` | 实现 Dreamer 风格循环状态空间模型 (RSSM)，在紧凑隐空间做多步轨迹想象 | ✅ |
+| `02-tdmpc2-latent-planning.py` | 结合隐空间动力学与 MPPI 交叉熵采样的在线模型预测规划 (TD-MPC2 思想) | ✅ |
+| `03-action-conditioned-video-pred.py` | 动作条件未来视觉特征/图像帧预测网络 | ✅ |
+| `04-inverse-dynamics-model-idm.py` | 逆动力学模型 (IDM)：利用少量带标机器人数据训练 IDM，给海量无标签人类操作视频自动打伪动作标签 | ✅ |
+| `05-world-model-rollout-filter.py` | VLA 采样多组候选动作块 → 世界模型并行前瞻推演 → 价值/碰撞打分择优执行（里程碑实战项目） | ✅ |
+| `06-semantic-scene-graph-nav.py` | 构建分层三维开放词汇语义场景图（房间 → 家具 → 物体）支持长时空间记忆查询 | ✅ |
+| `07-vln-waypoint-planner.py` | 视觉语言导航 (VLN) 高层语义路点预测与局部动态避障跟踪 | ✅ |
 
 ---
 
-## 🚀 运行方式（规划脚本）
+## 🚀 运行方式
 
 ```bash
-# 在仓库根目录执行（待对应实战脚本实现后运行）
+# 在仓库根目录执行
 python src/phase-11-world-models-navigation/01-latent-dynamics-rssm.py
 python src/phase-11-world-models-navigation/02-tdmpc2-latent-planning.py
 python src/phase-11-world-models-navigation/03-action-conditioned-video-pred.py

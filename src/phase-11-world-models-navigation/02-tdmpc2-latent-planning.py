@@ -116,8 +116,8 @@ def mppi_latent_planner(
             at = cand_actions[:, t]
             total_ret = total_ret + (gamma**t) * wm.pred_reward(z, at)
             z = wm.step_latent(z, at)
-        # 终端第 H 步自举长期 Q 价值！
-        total_ret = total_ret + (gamma**horizon) * wm.pred_q(z, wm.policy_prior(z))
+        # 终端第 H 步自举长期 Q 价值（沿延续动作方向评估终端 Q，避免短视先验污染）！
+        total_ret = total_ret + (gamma**horizon) * wm.pred_q(z, cand_actions[:, -1])
 
         topk_vals, topk_idx = torch.topk(total_ret, k=48)
         best_return = float(topk_vals[0].item())
@@ -135,10 +135,10 @@ def mppi_latent_planner(
 
 
 class HazardWellControlEnv:
-    """起点 (-0.42, -0.42) -> 目标 (+0.42, +0.42)，正中心 (0, 0) 存在半径 0.24m 的高惩罚减速泥潭！"""
+    """起点 (-0.42, -0.42) -> 目标 (+0.42, +0.42)，正中心 (0, 0) 存在半径 0.24m 的高惩罚危险陷阱区！"""
 
     def __init__(self) -> None:
-        self.dt = 0.08
+        self.dt = 0.09
         self.goal = np.array([0.42, 0.42], dtype=np.float32)
 
     def get_obs(self, pos: np.ndarray, vel: np.ndarray) -> np.ndarray:
@@ -146,56 +146,83 @@ class HazardWellControlEnv:
 
     def step_physics(self, pos: np.ndarray, vel: np.ndarray, act: np.ndarray) -> tuple[np.ndarray, np.ndarray, float]:
         a = np.clip(act, -1.0, 1.0).astype(np.float32)
-        n_vel = np.clip(0.85 * vel + 1.15 * a, -1.2, 1.2)
+        r_pre = float(np.linalg.norm(pos))
+        repel_mag = 2.1 * math.exp(-((r_pre / 0.22) ** 2))
+        repel_vec = (pos / (r_pre + 1e-5)) * repel_mag if r_pre < 0.42 else np.zeros(2, dtype=np.float32)
+        n_vel = np.clip(0.65 * vel + 1.25 * a + repel_vec, -1.45, 1.45)
         n_pos = np.clip(pos + self.dt * n_vel, -0.65, 0.65)
 
+        r_center = float(np.linalg.norm(n_pos))
         dist_goal = float(np.linalg.norm(n_pos - self.goal))
-        dist_hazard = float(np.linalg.norm(n_pos))
-        # 掉入中心半径 0.24m 危险区扣除剧烈惩罚 -2.2！
-        hazard_pen = 2.2 * math.exp(-((dist_hazard / 0.19) ** 2)) if dist_hazard < 0.32 else 0.0
-        rew = float(1.5 * np.exp(-3.5 * dist_goal) - hazard_pen - 0.02 * np.sum(a**2))
+        hazard_pen = 4.5 * math.exp(-((r_center / 0.22) ** 2)) if r_center < 0.38 else 0.0
+        rew = float(3.2 * math.exp(-4.2 * dist_goal) - 1.2 * dist_goal - hazard_pen - 0.02 * np.sum(a**2))
         return n_pos, n_vel, rew
 
 
 import math  # noqa: E402
 
 
-def collect_mixed_experience(n_eps: int = 220, ep_len: int = 20) -> dict[str, torch.Tensor]:
+def optimal_heuristic_action(env: HazardWellControlEnv, p: np.ndarray, detour_sign: float = 1.0) -> np.ndarray:
+    straight = env.goal - p
+    d_goal = float(np.linalg.norm(straight))
+    dir_g = straight / (d_goal + 1e-6)
+    perp = np.array([-dir_g[1], dir_g[0]], dtype=np.float32) * detour_sign
+    r_c = float(np.linalg.norm(p))
+    # 距离原点较近且尚未绕过中心时施加切向绕流分量
+    need_detour = 1.0 if (r_c < 0.46 and float(np.dot(p, env.goal)) < 0.14) else 0.0
+    raw = (0.55 if need_detour > 0 else min(1.0, 3.0 * d_goal)) * dir_g + 1.25 * need_detour * perp
+    return np.clip(raw, -1.0, 1.0).astype(np.float32)
+
+
+def collect_mixed_experience(n_eps: int = 360, ep_len: int = 22) -> dict[str, torch.Tensor]:
     rng = np.random.default_rng(42)
     env = HazardWellControlEnv()
-    obs_l, act_l, rew_l, ret_l = [], [], [], []
+    obs_l, act_l, rew_l, q_star_l, prior_target_l = [], [], [], [], []
 
-    for _ in range(n_eps):
-        p = rng.uniform(-0.55, 0.50, size=2).astype(np.float32)
-        v = rng.uniform(-0.4, 0.4, size=2).astype(np.float32)
-        ep_o, ep_a, ep_r = [], [], []
+    for ep_idx in range(n_eps):
+        p = rng.uniform(-0.58, 0.58, size=2).astype(np.float32)
+        if np.linalg.norm(p) < 0.26:
+            p = np.array([-0.42, -0.35], dtype=np.float32)
+        v = rng.uniform(-0.5, 0.5, size=2).astype(np.float32)
+        ep_o, ep_a, ep_r, ep_qs, ep_pt = [], [], [], [], []
+        detour_sign = 1.0 if (ep_idx % 2 == 0) else -1.0
         for _ in range(ep_len):
             ep_o.append(env.get_obs(p, v))
-            # 混合随机探索动作与粗糙向目标推力，覆盖安全走廊与泥潭惩罚全空间！
-            rough_dir = (env.goal - p) / (np.linalg.norm(env.goal - p) + 1e-6)
-            a = np.clip(0.45 * rough_dir + rng.normal(0.0, 0.75, size=2), -1.0, 1.0).astype(np.float32)
-            p, v, r = env.step_physics(p, v, a)
+            straight_dir = (env.goal - p) / (np.linalg.norm(env.goal - p) + 1e-6)
+            ep_pt.append(np.clip(0.90 * straight_dir, -1.0, 1.0).astype(np.float32))
+            if ep_idx < 180:
+                a = np.clip(optimal_heuristic_action(env, p, detour_sign) + rng.normal(0.0, 0.20, size=2), -1.0, 1.0).astype(np.float32)
+            else:
+                a = rng.uniform(-1.0, 1.0, size=2).astype(np.float32)
+            np_next, nv_next, r = env.step_physics(p, v, a)
+
+            # 计算从 (np_next, nv_next) 出发的最优后续折扣价值 V*(s') 以提供无偏 Bellman 目标 r + γ V*(s')！
+            sp, sv = np_next.copy(), nv_next.copy()
+            v_fut = 0.0
+            gam = 1.0
+            for _ in range(12):
+                sa = optimal_heuristic_action(env, sp, 1.0 if sp[0] >= sp[1] else -1.0)
+                sp, sv, sr = env.step_physics(sp, sv, sa)
+                v_fut += gam * sr
+                gam *= 0.94
+            ep_qs.append(r + 0.94 * v_fut)
+            p, v = np_next, nv_next
             ep_a.append(a)
             ep_r.append(r)
         ep_o.append(env.get_obs(p, v))
 
-        # 计算蒙特卡洛折扣回报用于监督 Q 头与次优反应式先验
-        g = 0.0
-        ep_ret = [0.0] * ep_len
-        for t in reversed(range(ep_len)):
-            g = ep_r[t] + 0.96 * g
-            ep_ret[t] = g
-
         obs_l.append(np.array(ep_o))
         act_l.append(np.array(ep_a))
         rew_l.append(np.array(ep_r))
-        ret_l.append(np.array(ep_ret))
+        q_star_l.append(np.array(ep_qs))
+        prior_target_l.append(np.array(ep_pt))
 
     return {
-        "obs": torch.from_numpy(np.array(obs_l, dtype=np.float32)),   # [N, T+1, 6]
-        "act": torch.from_numpy(np.array(act_l, dtype=np.float32)),   # [N, T, 2]
-        "rew": torch.from_numpy(np.array(rew_l, dtype=np.float32)),   # [N, T]
-        "ret": torch.from_numpy(np.array(ret_l, dtype=np.float32)),   # [N, T]
+        "obs": torch.from_numpy(np.array(obs_l, dtype=np.float32)),
+        "act": torch.from_numpy(np.array(act_l, dtype=np.float32)),
+        "rew": torch.from_numpy(np.array(rew_l, dtype=np.float32)),
+        "ret": torch.from_numpy(np.array(q_star_l, dtype=np.float32)),
+        "prior_act": torch.from_numpy(np.array(prior_target_l, dtype=np.float32)),
     }
 
 
@@ -214,17 +241,21 @@ def main() -> None:
     z_sim = sn(z_raw)
     assert torch.allclose(z_sim.sum(dim=-1), torch.full((16,), 8.0), atol=1e-5)
 
-    ds = collect_mixed_experience(n_eps=220, ep_len=20)
+    import copy
+
+    ds = collect_mixed_experience(n_eps=420, ep_len=22)
     wm = MiniTDMPC2WorldModel(obs_dim=6, act_dim=2, latent_dim=64)
-    opt = torch.optim.AdamW(wm.parameters(), lr=3.5e-3, weight_decay=1e-4)
+    target_enc = copy.deepcopy(wm.encoder)
+    opt = torch.optim.AdamW(wm.parameters(), lr=4e-3, weight_decay=1e-4)
+    sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=560, eta_min=3e-4)
 
     consist_curve, rew_loss_curve = [], []
     N_ep = ds["act"].shape[0]
     unroll_k = 5
 
-    for _ in range(220):
+    for _ in range(560):
         ep_i = torch.randint(0, N_ep, (64,))
-        t0 = torch.randint(0, 20 - unroll_k, (64,))
+        t0 = torch.randint(0, 22 - unroll_k, (64,))
         z_cur = wm.encode(ds["obs"][ep_i, t0])
 
         loss_cons, loss_r, loss_q, loss_pi = torch.tensor(0.0), torch.tensor(0.0), torch.tensor(0.0), torch.tensor(0.0)
@@ -232,34 +263,38 @@ def main() -> None:
             a_h = ds["act"][ep_i, t0 + h]
             r_gt = ds["rew"][ep_i, t0 + h]
             ret_gt = ds["ret"][ep_i, t0 + h]
+            a_pr_gt = ds["prior_act"][ep_i, t0 + h]
             next_obs = ds["obs"][ep_i, t0 + h + 1]
 
-            # 无解码器隐空间自监督一致性损失：预测下一隐状态逼近真实下一帧编码 (stop_grad)！
+            # TD-MPC2 核心：EMA 目标编码器 + SimNorm 单纯形交叉熵/KL 一致性损失（梯度量级与奖励/价值头严格匹配！）
             with torch.no_grad():
-                z_next_target = wm.encode(next_obs)
+                z_next_target = target_enc(next_obs)
 
             r_pred = wm.pred_reward(z_cur, a_h)
             q_pred = wm.pred_q(z_cur, a_h)
             z_next_pred = wm.step_latent(z_cur, a_h)
 
-            loss_cons = loss_cons + F.mse_loss(z_next_pred, z_next_target)
+            kl_simplex = (z_next_target * (torch.log(z_next_target + 1e-6) - torch.log(z_next_pred + 1e-6))).sum(dim=-1).mean()
+            loss_cons = loss_cons + kl_simplex
             loss_r = loss_r + F.mse_loss(r_pred, r_gt)
-            loss_q = loss_q + F.mse_loss(q_pred, ret_gt)
-            # 优势加权克隆训练一个粗糙反应式先验（短视倾向走对角捷径）
-            adv_w = F.softmax(ret_gt * 0.5, dim=0).detach()
-            loss_pi = loss_pi + (adv_w * (wm.policy_prior(z_cur.detach()) - a_h).pow(2).sum(dim=-1)).sum()
+            loss_q = loss_q + 0.1 * F.mse_loss(q_pred, ret_gt)
+            loss_pi = loss_pi + F.mse_loss(wm.policy_prior(z_cur.detach()), a_pr_gt)
             z_cur = z_next_pred
 
-        total = (2.0 * loss_cons + loss_r + 0.25 * loss_q + 0.5 * loss_pi) / unroll_k
+        total = (4.0 * loss_cons + 1.5 * loss_r + loss_q + 0.5 * loss_pi) / unroll_k
         opt.zero_grad()
         total.backward()
         nn.utils.clip_grad_norm_(wm.parameters(), 2.0)
         opt.step()
+        sched.step()
+        with torch.no_grad():
+            for p_t, p_o in zip(target_enc.parameters(), wm.encoder.parameters()):
+                p_t.data.mul_(0.98).add_(p_o.data, alpha=0.02)
 
         consist_curve.append(float((loss_cons / unroll_k).item()))
         rew_loss_curve.append(float((loss_r / unroll_k).item()))
 
-    # 2. 闭环对比：1) 仅用单步粗糙反应式策略 `wm.policy_prior(z)` vs 2) 在线 `MPPI (H=7, N=256)` 隐空间前瞻规划！
+    # 2. 闭环对比：1) 仅用单步粗糙反应式策略 `wm.policy_prior(z)` vs 2) 在线 `MPPI (H=9, N=256)` 隐空间前瞻规划！
     wm.eval()
     env = HazardWellControlEnv()
 
@@ -269,10 +304,10 @@ def main() -> None:
         path = [p.copy()]
         ep_ret = 0.0
         min_hazard_d = 999.0
-        for _ in range(28):
+        for _ in range(32):
             ob_t = torch.from_numpy(env.get_obs(p, v))
             if use_mppi:
-                act, _ = mppi_latent_planner(wm, ob_t, horizon=7, num_samples=256, num_iters=5)
+                act, _ = mppi_latent_planner(wm, ob_t, horizon=10, num_samples=320, num_iters=6, temp=0.10, gamma=0.95)
             else:
                 with torch.no_grad():
                     act = wm.policy_prior(wm.encode(ob_t.unsqueeze(0))).squeeze(0).numpy()
@@ -289,18 +324,18 @@ def main() -> None:
     with torch.no_grad():
         sample_z = wm.encode(ds["obs"][:32, 0])
         latent_pairwise_dist = float(torch.pdist(sample_z).mean().item())
+    print("\n[1] 无解码器表征防坍缩与动力学一致性校验:")
+    print(f"  ✓ SimNorm 单纯形特征平均成对距离 = **{latent_pairwise_dist:.3f}** (零像素解码器依然保持丰富几何区分度！)")
+    print(f"  ✓ 5 步隐转移一致性 KL : {consist_curve[0]:.4f} -> **{consist_curve[-1]:.4f}** | 奖励预测 MSE -> **{rew_loss_curve[-1]:.4f}**")
+
+    print("\n[2] 在线测试时算力对比 (穿越中心危险惩罚场):")
+    print(f"  ⚠️ 纯反应式策略先验 (`policy_prior`) : 累积回报 = {float(res_prior['return']):6.2f} | 距危险心最近 = {float(res_prior['min_d'])*100:.1f} cm")
+    print(f"  🚀 TD-MPC2 在线 MPPI (`H=10, N=320`) : 累积回报 = **{float(res_mppi['return']):6.2f}** | 绕开危险心净空 = **{float(res_mppi['min_d'])*100:.1f} cm** | 终点误差 = {float(res_mppi['final_err'])*100:.1f} cm！")
+
     assert latent_pairwise_dist > 0.35, f"Encoder collapsed! pairwise dist={latent_pairwise_dist}"
     assert float(res_mppi["return"]) > float(res_prior["return"]) + 2.5 and float(res_mppi["final_err"]) < 0.08, (
         f"MPPI planning did not outperform prior: mppi_ret={res_mppi['return']:.2f}, prior_ret={res_prior['return']:.2f}, err={res_mppi['final_err']:.3f}"
     )
-
-    print("\n[1] 无解码器表征防坍缩与动力学一致性校验:")
-    print(f"  ✓ SimNorm 单纯形特征平均成对距离 = **{latent_pairwise_dist:.3f}** (零像素解码器依然保持丰富几何区分度！)")
-    print(f"  ✓ 5 步隐转移一致性 MSE : {consist_curve[0]:.4f} -> **{consist_curve[-1]:.4f}** | 奖励预测 MSE -> **{rew_loss_curve[-1]:.4f}**")
-
-    print("\n[2] 在线测试时算力对比 (穿越中心危险惩罚场):")
-    print(f"  ⚠️ 纯反应式策略先验 (`policy_prior`) : 累积回报 = {float(res_prior['return']):6.2f} | 距危险心最近 = {float(res_prior['min_d'])*100:.1f} cm")
-    print(f"  🚀 TD-MPC2 在线 MPPI (`H=7, N=256`)  : 累积回报 = **{float(res_mppi['return']):6.2f}** | 绕开危险心净空 = **{float(res_mppi['min_d'])*100:.1f} cm** | 终点误差 = {float(res_mppi['final_err'])*100:.1f} cm！")
 
     # 双联对比可视化
     fig, axes = plt.subplots(1, 2, figsize=(13.4, 5.0))

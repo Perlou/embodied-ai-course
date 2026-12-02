@@ -39,21 +39,21 @@
 | 文件 | 描述 | 状态 |
 | :--- | :--- | :---: |
 | `CONCEPT.md` | 核心概念深度解析（VLA 三代谱系、FAST 分词、$\pi_0/\pi_{0.5}$ 双系统架构与 RTC 异步部署） | ✅ |
-| `01-code-as-policies-agent.py` | 基于视觉语言模型生成结构化机器人控制代码并安全沙箱执行 | ⏳ |
-| `02-voxposer-3d-value-map.py` | 语言合成三维吸引场与排斥场，免训练引导机械臂绕障操作 | ⏳ |
-| `03-discrete-action-tokenizer.py` | 实现 RT-2 / OpenVLA 256 分位数动作分箱器与 FAST (DCT 频域压缩) 高效动作分词器，对比压缩率与重构误差 | ⏳ |
-| `04-vla-autoregressive-head.py` | 剖析 VLM 词表尾部动作 Token 替换映射、自回归逐维解码的延迟瓶颈 | ⏳ |
-| `05-pi0-dual-system-expert.py` | 从零搭建迷你版 $\pi_0$ 双系统架构（预训练视觉语言主干 + Blockwise 分块注意力掩码 + Flow-Matching 动作专家联合训练与高效去噪推理） | ⏳ |
-| `06-cross-embodiment-padding.py` | 跨本体数据混合规范（7-DoF 单臂、14-DoF 双臂与灵巧手的统一状态/动作向量掩码对齐及本体统计归一化） | ⏳ |
-| `07-vla-lora-oft-finetune.py` | 基于 HuggingFace `LeRobot` / `PEFT` 使用 LoRA / OFT 微调开源轻量 VLA (`SmolVLA` / `OpenVLA-OFT`) | ⏳ |
-| `08-async-vla-inference-server.py` | 客户端—服务端异步动作块流式推理（Real-Time Chunking 思想），消除 100ms+ 大模型推理卡顿（里程碑实战项目 9） | ⏳ |
+| `01-code-as-policies-agent.py` | 基于视觉语言模型生成结构化机器人控制代码并安全沙箱执行 | ✅ |
+| `02-voxposer-3d-value-map.py` | 语言合成三维吸引场与排斥场，免训练引导机械臂绕障操作 | ✅ |
+| `03-discrete-action-tokenizer.py` | 实现 RT-2 / OpenVLA 256 分位数动作分箱器与 FAST (DCT 频域压缩) 高效动作分词器，对比压缩率与重构误差 | ✅ |
+| `04-vla-autoregressive-head.py` | 剖析 VLM 词表尾部动作 Token 替换映射、自回归逐维解码的延迟瓶颈 | ✅ |
+| `05-pi0-dual-system-expert.py` | 从零搭建迷你版 $\pi_0$ 双系统架构（预训练视觉语言主干 + Blockwise 分块注意力掩码 + Flow-Matching 动作专家联合训练与高效去噪推理） | ✅ |
+| `06-cross-embodiment-padding.py` | 跨本体数据混合规范（7-DoF 单臂、14-DoF 双臂与灵巧手的统一状态/动作向量掩码对齐及本体统计归一化） | ✅ |
+| `07-vla-lora-oft-finetune.py` | 基于 HuggingFace `LeRobot` / `PEFT` 使用 LoRA / OFT 微调开源轻量 VLA (`SmolVLA` / `OpenVLA-OFT`) | ✅ |
+| `08-async-vla-inference-server.py` | 客户端—服务端异步动作块流式推理（Real-Time Chunking 思想），消除 100ms+ 大模型推理卡顿（里程碑实战项目 9） | ✅ |
 
 ---
 
-## 🚀 运行方式（规划脚本）
+## 🚀 运行方式
 
 ```bash
-# 在仓库根目录执行（待对应实战脚本实现后运行）
+# 在仓库根目录执行
 python src/phase-10-vla-models/01-code-as-policies-agent.py
 python src/phase-10-vla-models/02-voxposer-3d-value-map.py
 python src/phase-10-vla-models/03-discrete-action-tokenizer.py
