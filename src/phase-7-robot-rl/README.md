@@ -39,14 +39,14 @@
 | 文件 | 描述 | 状态 |
 | :--- | :--- | :---: |
 | `CONCEPT.md` | 核心概念深度解析 | ✅ |
-| `01-continuous-mdp-envs.py` | 运行均值方差观测归一化 (`RunningMeanStd`) 与高斯重参数化/Tanh 动作限幅 | ⏳ |
-| `02-reward-shaping-engineering.py` | 多阶段引导奖励、动作平滑惩罚 ($\|a_t - a_{t-1}\|^2$) 与典型 Reward Hacking 复现剖析 | ⏳ |
-| `03-ppo-continuous-from-scratch.py` | 连续控制 PPO + 广义优势估计 (GAE) 纯 PyTorch 简洁单文件实现 | ⏳ |
-| `04-sac-maximum-entropy.py` | 最大熵 Off-Policy SAC（自动温度系数调节 + 双 Critic）单文件实现 | ⏳ |
-| `05-goal-conditioned-her.py` | 目标条件策略与事后经验回放 (Hindsight Experience Replay, HER) | ⏳ |
-| `06-vectorized-parallel-envs.py` | 异步多进程与 GPU 张量化环境吞吐基准测试 | ⏳ |
-| `07-mjx-playground-quickstart.py` | 基于 `MuJoCo Playground (MJX)` 在几分钟内并行训练机械臂/灵巧手策略 | ⏳ |
-| `08-curriculum-learning-scheduler.py` | 基于成功率的自动目标范围扩张课程学习调度器 | ⏳ |
+| `01-continuous-mdp-envs.py` | 运行均值方差观测归一化 (`RunningMeanStd`) 与高斯重参数化/Tanh 动作限幅 | ✅ |
+| `02-reward-shaping-engineering.py` | 多阶段引导奖励、动作平滑惩罚 ($\|a_t - a_{t-1}\|^2$) 与典型 Reward Hacking 复现剖析 | ✅ |
+| `03-ppo-continuous-from-scratch.py` | 连续控制 PPO + 广义优势估计 (GAE) 纯 PyTorch 简洁单文件实现 | ✅ |
+| `04-sac-maximum-entropy.py` | 最大熵 Off-Policy SAC（自动温度系数调节 + 双 Critic）单文件实现 | ✅ |
+| `05-goal-conditioned-her.py` | 目标条件策略与事后经验回放 (Hindsight Experience Replay, HER) | ✅ |
+| `06-vectorized-parallel-envs.py` | 异步多进程与 GPU 张量化环境吞吐基准测试 | ✅ |
+| `07-mjx-playground-quickstart.py` | 基于 `MuJoCo Playground (MJX)` 在几分钟内并行训练机械臂/灵巧手策略 | ✅ |
+| `08-curriculum-learning-scheduler.py` | 基于成功率的自动目标范围扩张课程学习调度器 | ✅ |
 
 **里程碑实战项目 6**：使用并行 PPO 或 SAC + HER 训练机械臂完成随机位置物体的推挪与抓取。
 

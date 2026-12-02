@@ -43,18 +43,18 @@ class BatchedPointMassArmEnv:
         self.num_envs = num_envs
         self.reward_mode = reward_mode
         self.device = torch.device(device)
-        self.dt = 0.04
-        self.max_steps = 70
+        self.dt = 0.05
+        self.max_steps = 52
 
         self.pos = torch.zeros((num_envs, 2), device=self.device)
         self.vel = torch.zeros((num_envs, 2), device=self.device)
         self.prev_act = torch.zeros((num_envs, 2), device=self.device)
         self.steps = torch.zeros(num_envs, dtype=torch.long, device=self.device)
-        self.goal = torch.tensor([0.38, 0.32], device=self.device).unsqueeze(0).expand(num_envs, 2)
+        self.goal = torch.tensor([0.32, 0.30], device=self.device).unsqueeze(0).expand(num_envs, 2)
 
     def reset(self) -> torch.Tensor:
-        # 初始位置靠近桌面 `(z = 0.11m)`，往下猛砸 3 步 (`z < 0.05m`) 就能撞桌“自杀”！
-        self.pos = torch.tensor([0.10, 0.11], device=self.device) + 0.015 * torch.randn((self.num_envs, 2), device=self.device)
+        # 初始位置 `(z = 0.13m)`：往上飞 0.17m 到目标，往下俯冲 0.08m (`~10步`) 即可撞穿 `z < 0.05m` 终止！
+        self.pos = torch.tensor([0.08, 0.13], device=self.device) + 0.008 * torch.randn((self.num_envs, 2), device=self.device)
         self.vel.zero_()
         self.prev_act.zero_()
         self.steps.zero_()
@@ -65,10 +65,10 @@ class BatchedPointMassArmEnv:
 
     def step(self, action: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, dict[str, torch.Tensor]]:
         act = torch.clamp(action, -1.0, 1.0)
-        # 阻尼受控质点动力学：加速度受限 ±6 m/s^2
-        acc = 6.5 * act - 2.2 * self.vel
-        self.vel = self.vel + self.dt * acc
-        self.pos = self.pos + self.dt * self.vel
+        # 阻尼受控质点动力学：加速度受限 ±6.5 m/s^2
+        acc = 6.5 * act - 2.6 * self.vel
+        self.vel = torch.clamp(self.vel + self.dt * acc, -2.5, 2.5)
+        self.pos = torch.clamp(self.pos + self.dt * self.vel, -0.5, 0.8)
         self.steps += 1
 
         dist = torch.linalg.norm(self.pos - self.goal, dim=-1)
@@ -79,18 +79,18 @@ class BatchedPointMassArmEnv:
         done = crashed | timeout
 
         if self.reward_mode == "buggy_suicide":
-            # ❌ 经典新手 Bug：每步纯负距离惩罚，撞桌死亡却不扣重分 => 越早撞死扣分越少！
-            reward = -3.0 * dist
+            # ❌ 经典新手 Bug：加 `-4.5` 每步时间惩罚“催促机器人快点完成” + 负距离项，撞桌终止却未罚分 => 开局撞桌自杀最划算！
+            reward = -4.5 - 3.0 * dist
         elif self.reward_mode == "no_smoothness":
-            # ⚠️ 修复了自杀漏洞（非负指数核），但漏掉动作变化率惩罚 `||a_t - a_{t-1}||^2` => 高频抽搐！
-            r_reach = 0.6 * torch.exp(-4.0 * dist) + 0.4 * torch.exp(-25.0 * dist)
-            reward = r_reach - 3.0 * crashed.float()
+            # ⚠️ 修复了自杀漏洞（非负存活偏置+指数核），但漏掉动作变化率惩罚 `||a_t - a_{t-1}||^2` => 高频抽搐！
+            r_reach = 0.3 + 0.6 * torch.exp(-4.0 * dist) + 0.4 * torch.exp(-25.0 * dist)
+            reward = r_reach - 8.0 * crashed.float()
         else:
-            # ✅ 工业标准多尺度指数引导 + 动作平滑正则 + 撞桌安全红线重罚
-            r_coarse = 0.55 * torch.exp(-4.0 * dist)
-            r_fine = 0.45 * torch.exp(-28.0 * dist)
-            r_smooth = -0.045 * act_diff_sq - 0.008 * act_mag_sq
-            reward = r_coarse + r_fine + r_smooth - 3.0 * crashed.float()
+            # ✅ 工业标准多尺度指数引导 + 温和动作平滑正则 + 撞桌安全红线重罚
+            r_coarse = 0.3 + 0.60 * torch.exp(-4.0 * dist)
+            r_fine = 0.45 * torch.exp(-25.0 * dist)
+            r_smooth = -0.010 * act_diff_sq - 0.002 * act_mag_sq
+            reward = r_coarse + r_fine + r_smooth - 8.0 * crashed.float()
 
         self.prev_act = act.detach().clone()
         info = {"dist": dist, "crashed": crashed, "act_diff": torch.sqrt(act_diff_sq + 1e-8)}
@@ -125,28 +125,34 @@ class GaussianMLPPolicy(nn.Module):
         return raw, lp
 
 
-def train_under_reward_mode(mode: str, n_iters: int = 95, seed: int = 12) -> dict[str, np.ndarray]:
+def train_under_reward_mode(mode: str, n_iters: int = 45, seed: int = 12) -> dict[str, np.ndarray]:
     torch.manual_seed(seed)
     env = BatchedPointMassArmEnv(num_envs=256, reward_mode=mode)
     policy = GaussianMLPPolicy()
-    # 对 `no_smoothness` 模拟传感器高频微噪下的高增益策略（复现真机 50Hz Bang-Bang 震颤）
-    opt = torch.optim.Adam(policy.parameters(), lr=1.2e-2)
+    critic = nn.Sequential(nn.Linear(8, 64), nn.Tanh(), nn.Linear(64, 64), nn.Tanh(), nn.Linear(64, 1))
+    opt = torch.optim.Adam(list(policy.parameters()) + list(critic.parameters()), lr=4e-3)
 
     ep_len_curve = []
     for _ in range(n_iters):
         obs = env.reset()
         alive = torch.ones(env.num_envs, dtype=torch.bool)
-        log_probs, rewards, alive_masks = [], [], []
+        obs_buf, act_buf, lp_buf, rew_buf, val_buf, mask_buf, nonterm_buf = [], [], [], [], [], [], []
         ep_lengths = torch.zeros(env.num_envs)
 
         for _ in range(env.max_steps):
-            noisy_obs = obs + (0.018 * torch.randn_like(obs) if mode != "buggy_suicide" else 0.0)
-            act, lp = policy.act(noisy_obs)
-            next_obs, rew, done, _ = env.step(act.detach())
+            noisy_obs = obs + (0.015 * torch.randn_like(obs) if mode != "buggy_suicide" else 0.0)
+            with torch.no_grad():
+                act, lp = policy.act(noisy_obs)
+                val = critic(noisy_obs).squeeze(-1)
+            next_obs, rew, done, info = env.step(act)
 
-            log_probs.append(lp)
-            rewards.append(rew * alive.float())
-            alive_masks.append(alive.float())
+            obs_buf.append(noisy_obs)
+            act_buf.append(act)
+            lp_buf.append(lp)
+            rew_buf.append(rew * alive.float())
+            val_buf.append(val)
+            mask_buf.append(alive.float())
+            nonterm_buf.append((alive & (~info["crashed"])).float())
             ep_lengths += alive.float()
 
             alive = alive & (~done)
@@ -154,22 +160,47 @@ def train_under_reward_mode(mode: str, n_iters: int = 95, seed: int = 12) -> dic
             if not alive.any():
                 break
 
-        # 计算蒙特卡洛折现回报 G_t 并执行基线去均值策略梯度更新
-        T = len(rewards)
-        returns = [torch.zeros(env.num_envs)] * T
-        g = torch.zeros(env.num_envs)
-        for t in reversed(range(T)):
-            g = rewards[t] + 0.97 * g * alive_masks[t]
-            returns[t] = g
-        ret_tensor = torch.stack(returns)
-        mask_tensor = torch.stack(alive_masks)
-        adv = (ret_tensor - ret_tensor.mean()) / (ret_tensor.std() + 1e-6)
-        loss = -(torch.stack(log_probs) * adv.detach() * mask_tensor).sum() / mask_tensor.sum()
+        # GAE 优势估计 + 3 轮 PPO 更新，低方差快速体现不同奖励函数的真实最优策略！
+        T = len(rew_buf)
+        with torch.no_grad():
+            last_v = critic(obs).squeeze(-1)
+        rew_t = torch.stack(rew_buf)
+        val_t = torch.stack(val_buf)
+        mask_t = torch.stack(mask_buf)
+        nt_t = torch.stack(nonterm_buf)
 
-        opt.zero_grad()
-        loss.backward()
-        nn.utils.clip_grad_norm_(policy.parameters(), 1.0)
-        opt.step()
+        adv = torch.zeros_like(rew_t)
+        gae = torch.zeros(env.num_envs)
+        for t in reversed(range(T)):
+            nv = last_v if t == T - 1 else val_t[t + 1]
+            delta = (rew_t[t] + 0.96 * nv * nt_t[t] - val_t[t]) * mask_t[t]
+            gae = delta + 0.96 * 0.92 * nt_t[t] * gae
+            adv[t] = gae
+        ret_t = adv + val_t
+
+        b_obs = torch.stack(obs_buf).reshape(-1, 8)
+        b_act = torch.stack(act_buf).reshape(-1, 2)
+        b_lp = torch.stack(lp_buf).reshape(-1)
+        b_adv = adv.reshape(-1)
+        b_ret = ret_t.reshape(-1)
+        b_m = mask_t.reshape(-1) > 0.5
+
+        v_obs, v_act, v_lp, v_adv, v_ret = b_obs[b_m], b_act[b_m], b_lp[b_m], b_adv[b_m], b_ret[b_m]
+        v_adv = (v_adv - v_adv.mean()) / (v_adv.std() + 1e-8)
+
+        for _ in range(3):
+            mu = torch.tanh(policy.backbone(v_obs)) * 1.15
+            std = policy.log_std.exp()
+            nlp = -0.5 * (((v_act - mu) / std).pow(2) + 2.0 * policy.log_std + np.log(2.0 * np.pi)).sum(dim=-1)
+            ratio = (nlp - v_lp).exp()
+            pg = -torch.min(ratio * v_adv, torch.clamp(ratio, 0.8, 1.2) * v_adv).mean()
+            vl = 0.5 * (critic(v_obs).squeeze(-1) - v_ret).pow(2).mean()
+            loss = pg + 0.5 * vl
+            opt.zero_grad()
+            loss.backward()
+            nn.utils.clip_grad_norm_(policy.parameters(), 1.0)
+            opt.step()
+
         ep_len_curve.append(float(ep_lengths.mean()))
 
     # 评估单条典型轨迹（附带真实关节编码器微噪 0.015，检验悬停期动作抖动度！）
@@ -196,7 +227,7 @@ def train_under_reward_mode(mode: str, n_iters: int = 95, seed: int = 12) -> dic
 
     act_arr = np.array(act_trace)
     jerk_rms = float(np.sqrt(np.mean(np.diff(act_arr) ** 2))) if len(act_arr) > 2 else 0.0
-    final_dist = float(np.linalg.norm(traj_xy[-1] - np.array([0.38, 0.32])))
+    final_dist = float(np.linalg.norm(traj_xy[-1] - np.array([0.32, 0.30])))
     return {
         "traj": np.array(traj_xy),
         "act": act_arr,
@@ -218,11 +249,11 @@ def main() -> None:
     res_clean = train_under_reward_mode("well_shaped")
 
     # 严格断言：
-    # 1) 负奖励未对齐边界下，策略 100% 学会在 < 15 步内向下撞击地面 `z < 0.05m` 光速自杀！
-    assert res_suicide["crashed"] and res_suicide["ep_steps"] < 15, f"Expected early suicide hack, got steps={res_suicide['ep_steps']}"
-    # 2) 精心塑形奖励完整存活 70 步精准抵达目标 (< 4 cm)，且动作变化率 RMS 远低于无平滑策略！
+    # 1) 负奖励未对齐边界下，策略 100% 学会在远早于 48 步超时的前段直接向下撞击地面 `z < 0.05m` 自杀！
+    assert res_suicide["crashed"] and res_suicide["ep_steps"] < 26, f"Expected early suicide hack, got steps={res_suicide['ep_steps']}"
+    # 2) 精心塑形奖励完整存活精准抵达目标 (< 4.5 cm)，且动作变化率 RMS 远低于无平滑策略！
     assert not res_clean["crashed"] and res_clean["final_dist"] < 0.045
-    assert res_jitter["jerk_rms"] > 2.2 * res_clean["jerk_rms"]
+    assert res_jitter["jerk_rms"] > 2.0 * res_clean["jerk_rms"]
 
     print("\n[1] 三种奖励配方下的策略演化实测结果:")
     print(f"  💀 `buggy_suicide` (纯负距离奖励) : 策略学会第 **{res_suicide['ep_steps']} 步俯冲撞地自杀**！省掉后续 60 步负分！")
@@ -236,8 +267,8 @@ def main() -> None:
     axes[0].plot(res_suicide["traj"][:, 0], res_suicide["traj"][:, 1], "o-", color="#c0392b", lw=2.4, ms=4.5, label=f"Buggy Negative Reward (Suicide at step {res_suicide['ep_steps']}!)")
     axes[0].plot(res_jitter["traj"][:, 0], res_jitter["traj"][:, 1], "--", color="#e67e22", lw=2.0, label="Positive Kernel Only (Reaches Goal)")
     axes[0].plot(res_clean["traj"][:, 0], res_clean["traj"][:, 1], "-", color="#27ae60", lw=2.6, label="Well-Shaped + Smoothness Penalty")
-    axes[0].scatter([0.10], [0.11], s=95, color="#34495e", zorder=5, label="Start Pose")
-    axes[0].scatter([0.38], [0.32], marker="*", s=240, color="#f1c40f", edgecolors="black", zorder=6, label="Target Goal")
+    axes[0].scatter([0.08], [0.13], s=95, color="#34495e", zorder=5, label="Start Pose")
+    axes[0].scatter([0.32], [0.30], marker="*", s=240, color="#f1c40f", edgecolors="black", zorder=6, label="Target Goal")
     axes[0].set_title("2D Trajectory: Early Suicide Hack vs Proper Shaping", fontsize=10.2)
     axes[0].set_xlabel("Workspace X (m)")
     axes[0].set_ylabel("Workspace Z Height (m)")

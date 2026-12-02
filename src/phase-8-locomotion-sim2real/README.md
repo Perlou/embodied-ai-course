@@ -39,13 +39,13 @@
 | 文件 | 描述 | 状态 |
 | :--- | :--- | :---: |
 | `CONCEPT.md` | 核心概念深度解析 | ✅ |
-| `01-quadruped-kinematics-gait.py` | 四足单腿解析逆运动学、Trot/Walk 相位时钟与五次贝塞尔摆动足轨迹 | ⏳ |
-| `02-humanoid-balance-zmp.py` | 线性倒立摆 (LIPM)、零力矩点 (ZMP) 判据与捕获点迈步恢复仿真 | ⏳ |
-| `03-domain-randomization.py` | 摩擦、负载质心偏移、关节阻尼、延迟队列与随机外力推搡封装器 | ⏳ |
-| `04-actuator-net-delay.py` | 采集电机指令—实测力矩历史训练 Actuator Net 拟合伺服非线性与延迟 | ⏳ |
-| `05-teacher-student-rma.py` | 快速电机适应 (RMA) 两阶段训练：特权编码器蒸馏至 1D 时序卷积自适应模块 | ⏳ |
-| `06-whole-body-control-basics.py` | 移动操作与人形全身控制 (WBC) 上下肢分层解耦与重心协同演示 | ⏳ |
-| `07-onnx-export-safety-guard.py` | 策略 + 归一化联合导出 ONNX、二阶巴特沃斯低通滤波与防倾覆急停状态机 | ⏳ |
+| `01-quadruped-kinematics-gait.py` | 四足单腿解析逆运动学、Trot/Walk 相位时钟与五次贝塞尔摆动足轨迹 | ✅ |
+| `02-humanoid-balance-zmp.py` | 线性倒立摆 (LIPM)、零力矩点 (ZMP) 判据与捕获点迈步恢复仿真 | ✅ |
+| `03-domain-randomization.py` | 摩擦、负载质心偏移、关节阻尼、延迟队列与随机外力推搡封装器 | ✅ |
+| `04-actuator-net-delay.py` | 采集电机指令—实测力矩历史训练 Actuator Net 拟合伺服非线性与延迟 | ✅ |
+| `05-teacher-student-rma.py` | 快速电机适应 (RMA) 两阶段训练：特权编码器蒸馏至 1D 时序卷积自适应模块 | ✅ |
+| `06-whole-body-control-basics.py` | 移动操作与人形全身控制 (WBC) 上下肢分层解耦与重心协同演示 | ✅ |
+| `07-onnx-export-safety-guard.py` | 策略 + 归一化联合导出 ONNX、二阶巴特沃斯低通滤波与防倾覆急停状态机 | ✅ |
 
 ---
 
